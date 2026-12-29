@@ -204,14 +204,13 @@ button {
 .operator-select {
   font-size: 0.76rem;
   font-weight: 600;
-  padding: 0.28rem 0.45rem;
+  padding: 0.25rem 0.42rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface-subtle);
   min-block-size: max(34px, var(--target-size));
-  max-inline-size: 138px;
+  max-inline-size: 132px;
 }
-
 /* POPOVER OVERFLOW MENU */
 @supports not selector(:popover-open) {
   [popover]:not(.\:popover-open) {
@@ -453,6 +452,11 @@ button {
   border-radius: var(--radius-sm);
   background: var(--surface);
   min-block-size: max(40px, var(--target-size));
+}
+
+.erp-topbar .operator-select {
+  font-size: 0.76rem;
+  white-space: nowrap;
 }
 
 .pin-input-row,
