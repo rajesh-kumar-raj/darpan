@@ -483,37 +483,111 @@
   // 4. REAL PHOTO UPLOAD TO SERVER (/api/upload)
   // =========================================================================
 
-  const uploadSingleFileToServer = (file) =>
+  const readImageDimensions = (file) =>
     new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = reader.result;
-        const probe = new Image();
-        probe.onload = async () => {
-          let finalUrl = dataUrl;
-          try {
-            const res = await fetch('/api/upload', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ fileName: file.name, dataUrl })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (data.ok && data.url) finalUrl = data.url;
-            }
-          } catch (_) {}
-          resolve({
-            url: finalUrl,
-            name: file.name,
-            w: probe.naturalWidth || 2000,
-            h: probe.naturalHeight || 2600,
-            isCustomerUpload: true
-          });
-        };
-        probe.src = dataUrl;
+      const blobUrl = URL.createObjectURL(file);
+      const probe = new Image();
+      probe.onload = () => {
+        const w = probe.naturalWidth || 2000;
+        const h = probe.naturalHeight || 2600;
+        resolve({ w, h, blobUrl });
       };
+      probe.onerror = () => resolve({ w: 2000, h: 2600, blobUrl });
+      probe.src = blobUrl;
+    });
+
+  const fileToDataUrl = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
       reader.readAsDataURL(file);
     });
+
+  const uploadSingleFileToServer = async (file) => {
+    const { w, h, blobUrl } = await readImageDimensions(file);
+    const contentType = file.type === 'image/jpg' ? 'image/jpeg' : file.type || 'image/jpeg';
+
+    try {
+      const signRes = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'sign',
+          fileName: file.name,
+          contentType,
+          fileSize: file.size
+        })
+      });
+
+      if (signRes.ok) {
+        const signed = await signRes.json();
+        if (signed.ok && signed.signedUrl && signed.storagePath) {
+          const putRes = await fetch(signed.signedUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': contentType },
+            body: file
+          });
+
+          if (putRes.ok) {
+            let finalUrl = blobUrl;
+            try {
+              const confirmRes = await fetch('/api/upload', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: 'confirm', storagePath: signed.storagePath })
+              });
+              if (confirmRes.ok) {
+                const confirmed = await confirmRes.json();
+                if (confirmed.ok && confirmed.url) {
+                  URL.revokeObjectURL(blobUrl);
+                  finalUrl = confirmed.url;
+                }
+              }
+            } catch (_) {}
+
+            return {
+              url: finalUrl,
+              storagePath: signed.storagePath,
+              name: file.name,
+              w,
+              h,
+              isCustomerUpload: true
+            };
+          }
+        }
+      }
+    } catch (_) {}
+
+    let finalUrl = blobUrl;
+    let storagePath = '';
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      finalUrl = dataUrl;
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileName: file.name, dataUrl })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok && data.url) {
+          URL.revokeObjectURL(blobUrl);
+          finalUrl = data.url;
+          storagePath = data.storagePath || '';
+        }
+      }
+    } catch (_) {}
+
+    return {
+      url: finalUrl,
+      storagePath,
+      name: file.name,
+      w,
+      h,
+      isCustomerUpload: true
+    };
+  };
 
   const handleFilesSelected = async (fileList) => {
     const validFiles = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
@@ -737,6 +811,7 @@
     const shipSpec = getShipmentSpec(state.size, state.pack);
     const activePhotos = state.slots.slice(0, state.slotCount).map((s) => ({
       url: s.url,
+      storagePath: s.storagePath || '',
       name: s.name
     }));
 

@@ -1,20 +1,10 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const apiHandler = require('./api/index');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = __dirname;
-const ORDERS_FILE = path.join(__dirname, 'orders.json');
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
-
-// Studio configuration (override via environment variables in production)
-const ADMIN_PIN = process.env.ADMIN_PIN || '841428';
-const STUDIO_WHATSAPP = process.env.STUDIO_WHATSAPP || '918106511911';
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
-
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -28,37 +18,6 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon'
 };
-
-function readOrders() {
-  try {
-    if (!fs.existsSync(ORDERS_FILE)) return [];
-    return JSON.parse(fs.readFileSync(ORDERS_FILE, 'utf8'));
-  } catch (_) {
-    return [];
-  }
-}
-
-function writeOrders(orders) {
-  fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 2), 'utf8');
-}
-
-function collectRequestBody(req, maxBytes = 25 * 1024 * 1024) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let total = 0;
-    req.on('data', (chunk) => {
-      total += chunk.length;
-      if (total > maxBytes) {
-        req.socket.destroy();
-        reject(new Error('Payload too large'));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
-}
 
 const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -78,8 +37,11 @@ const server = http.createServer(async (req, res) => {
   if (parsedUrl.pathname === '/api/vercel-payload' && req.method === 'GET') {
     const assetPairs = [
       ['vercel.json', 'vercel.json'],
+      ['lib/supabase-bridge.js', 'lib/supabase-bridge.js'],
       ['api/index.js', 'api/index.js'],
       ['admin.html', 'admin.html'],
+      ['admin.css', 'admin.css'],
+      ['admin.js', 'admin.js'],
       ['index.html', 'v2/index.html'],
       ['styles.css', 'v2/styles.css'],
       ['app.js', 'v2/app.js'],
@@ -127,101 +89,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 1. Healthcheck API
-  if (parsedUrl.pathname === '/api/health' && req.method === 'GET') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ status: 'ok', service: 'Darpan Framing Studio', port: PORT }));
+  // 1. Unified API routes (backed by Supabase Mumbai Postgres + Storage)
+  if (parsedUrl.pathname.startsWith('/api/')) {
+    await apiHandler(req, res);
     return;
   }
 
-  // 2. Public Client Config API
-  if (parsedUrl.pathname === '/api/config' && req.method === 'GET') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(
-      JSON.stringify({
-        studioWhatsApp: STUDIO_WHATSAPP,
-        razorpayKeyId: RAZORPAY_KEY_ID
-      })
-    );
-    return;
-  }
-
-  // 3. Customer Photo Upload API (Saves real customer image files to ./uploads/)
-  if (parsedUrl.pathname === '/api/upload' && req.method === 'POST') {
-    try {
-      const raw = await collectRequestBody(req, 25 * 1024 * 1024);
-      const payload = JSON.parse(raw);
-      const dataUrl = payload.dataUrl || '';
-      const origName = (payload.fileName || 'photo.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
-
-      const match = /^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i.exec(dataUrl);
-      if (!match) {
-        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, error: 'Unsupported image format' }));
-        return;
-      }
-
-      const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
-      const buffer = Buffer.from(match[2], 'base64');
-      const savedFileName = `PHOTO-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}-${origName.slice(-24)}.${ext}`;
-      const savedPath = path.join(UPLOADS_DIR, savedFileName);
-
-      fs.writeFileSync(savedPath, buffer);
-
-      res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(
-        JSON.stringify({
-          ok: true,
-          url: `/uploads/${savedFileName}`,
-          fileName: savedFileName,
-          bytes: buffer.length
-        })
-      );
-    } catch (err) {
-      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ ok: false, error: err.message || 'Upload failed' }));
-    }
-    return;
-  }
-
-  // 4. Orders API (POST is public for checkout; GET is protected by Studio Admin PIN)
-  if (parsedUrl.pathname === '/api/orders') {
-    if (req.method === 'GET') {
-      const providedPin = req.headers['x-admin-pin'] || parsedUrl.searchParams.get('pin') || '';
-      if (providedPin !== ADMIN_PIN) {
-        res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, error: 'Unauthorized. Valid Studio Admin PIN required.' }));
-        return;
-      }
-      const orders = readOrders();
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ ok: true, orders }));
-      return;
-    }
-
-    if (req.method === 'POST') {
-      try {
-        const body = await collectRequestBody(req, 5 * 1024 * 1024);
-        const order = JSON.parse(body);
-        if (!order.paymentId) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ ok: false, error: 'Payment verification required before confirming order.' }));
-          return;
-        }
-        const orders = readOrders();
-        orders.unshift(order);
-        writeOrders(orders);
-        res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, orderId: order.orderId }));
-      } catch (err) {
-        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, error: 'Invalid order payload' }));
-      }
-      return;
-    }
-  }
-
-  // 5. Route /admin to admin.html, / and /v2 to /v2/index.html, and /v1 to /index.html
+  // 2. Route /admin to admin.html, / and /v2 to /v2/index.html, and /v1 to /index.html
   let reqPath = parsedUrl.pathname;
   if (reqPath === '/admin' || reqPath === '/admin/') {
     reqPath = '/admin.html';

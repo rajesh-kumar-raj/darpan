@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mobile Preview (390px) | Darpan Color Lab</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100dvh;
+    overflow: hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #111110;
+    color: #e7e5df;
+  }
+  .preview-shell {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .preview-toolbar {
+    width: 100%;
+    height: 42px;
+    padding: 0 1rem;
+    background: #181816;
+    border-bottom: 1px solid #292825;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+  }
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    color: #faf9f6;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+  }
+  .size-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .size-btn {
+    background: #22221f;
+    color: #bdbbb3;
+    border: 1px solid #33322e;
+    border-radius: 99px;
+    padding: 0.22rem 0.65rem;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .size-btn[aria-pressed="true"] {
+    background: #faf9f6;
+    color: #111110;
+    border-color: #faf9f6;
+  }
+  .desktop-link {
+    color: #93c5fd;
+    text-decoration: none;
+    font-weight: 600;
+    padding: 0.22rem 0.65rem;
+    border-radius: 99px;
+    border: 1px solid rgba(147, 197, 253, 0.3);
+    background: rgba(59, 130, 246, 0.12);
+  }
+  .desktop-link:hover {
+    background: rgba(59, 130, 246, 0.22);
+  }
+  .device-stage {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    padding: 0.65rem;
+  }
+  .phone-bezel {
+    width: calc(var(--device-w, 390px) + 14px);
+    max-width: 100%;
+    height: min(844px, 100%);
+    background: #ffffff;
+    border-radius: 26px;
+    border: 7px solid #282724;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px #3a3935;
+    overflow: hidden;
+    transition: width 180ms ease;
+  }
+  .phone-bezel iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: #ffffff;
+  }
+</style>
+</head>
+<body>
+  <div class="preview-shell">
+    <header class="preview-toolbar">
+      <div class="toolbar-left">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Darpan Mobile View</span>
+      </div>
+      <div class="size-pills" role="group" aria-label="Device width">
+        <button type="button" class="size-btn" data-w="360px" aria-pressed="false">360px Android</button>
+        <button type="button" class="size-btn" data-w="390px" aria-pressed="true">390px iPhone</button>
+        <button type="button" class="size-btn" data-w="768px" aria-pressed="false">768px Tablet</button>
+      </div>
+      <a href="./index.html" class="desktop-link">Full Desktop View →</a>
+    </header>
+    <main class="device-stage">
+      <div class="phone-bezel" id="phoneBezel">
+        <iframe id="previewFrame" src="./index.html" title="Darpan Color Lab Mobile Storefront"></iframe>
+      </div>
+    </main>
+  </div>
+  <script>
+    const bezel = document.getElementById('phoneBezel');
+    const frame = document.getElementById('previewFrame');
+    if (frame && window.location.search) {
+      frame.src = './index.html' + window.location.search;
+    }
+    document.querySelectorAll('.size-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.size-btn').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+        bezel.style.setProperty('--device-w', btn.getAttribute('data-w'));
+      });
+    });
+  </script>
+</body>
+</html>

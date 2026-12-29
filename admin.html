@@ -3,194 +3,520 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Studio Dispatch &amp; Print Queue | Darpan Framing Studio</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Darpan Ops ERP | Lab &amp; Dispatch Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
 </head>
-<body style="background:#f3ede2; min-height:100vh; padding:2rem 0;">
-  <div class="container">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
-      <div>
-        <h1 style="font-size:1.5rem;">🔒 Darpan Studio Print &amp; Dispatch Admin</h1>
-        <p style="font-size:0.85rem; color:#57524e;">Download customer high-res uploaded photos and export Shiprocket / Delhivery One CSV manifests.</p>
-      </div>
-      <a href="/" class="btn-secondary btn-sm">← Back to Storefront</a>
-    </div>
-
-    <!-- PIN Auth Box -->
-    <div id="adminLoginBox" class="control-block" style="max-width:440px; margin:2rem auto;">
-      <h2 style="font-size:1.1rem; margin-bottom:0.5rem;">Enter Studio Admin PIN</h2>
-      <p style="font-size:0.82rem; color:#57524e; margin-bottom:1rem;">Protected access for Gopalganj studio staff (Default PIN: <code>841428</code>).</p>
-      <form id="adminPinForm" style="display:flex; gap:0.5rem;">
-        <label for="adminPinInput" class="sr-only">Studio Admin PIN</label>
-        <input type="password" id="adminPinInput" value="841428" placeholder="Enter PIN" required style="flex:1; padding:0.6rem; border-radius:8px; border:1px solid #cbd5e1;">
-        <button type="submit" class="btn-primary btn-sm">Unlock Queue</button>
-      </form>
-      <p id="adminAuthError" style="color:#d93025; font-size:0.8rem; margin-top:0.5rem;" hidden>Invalid PIN. Please try again.</p>
-    </div>
-
-    <!-- Protected Dashboard -->
-    <div id="adminDashboard" hidden>
-      <div class="admin-kpi-bar">
-        <div class="admin-kpi">
-          <span>Confirmed Orders</span>
-          <strong id="kpiTotalOrders">0 / 50 PoC</strong>
+<body>
+  <!-- SCREEN UI SHELL (Hidden during 4x6 label or GST invoice print) -->
+  <div class="erp-app" id="erpAppShell">
+    <header class="erp-topbar">
+      <div class="topbar-left">
+        <div class="brand-lockup">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-title">DARPAN OPS</span>
+          <span class="brand-tag">ERP</span>
         </div>
-        <div class="admin-kpi">
-          <span>Gross Revenue</span>
-          <strong id="kpiTotalRevenue">₹0</strong>
-        </div>
-        <div class="admin-kpi">
-          <span>Amount Collected Online</span>
-          <strong id="kpiCollectedNow">₹0</strong>
-        </div>
-        <div style="display:flex; gap:0.5rem;">
-          <button type="button" class="btn-primary btn-sm" id="exportCsvBtn">⬇️ Export Shiprocket CSV</button>
-          <button type="button" class="btn-ghost btn-sm" id="refreshOrdersBtn">↻ Refresh</button>
-        </div>
+        <span class="storage-pill" id="kpiStorageStatus">Connecting...</span>
+        <span class="sync-pill" id="liveSyncIndicator" hidden>Live 30s</span>
       </div>
 
-      <div id="adminTableContainer" class="table-responsive-wrap"></div>
-    </div>
-  </div>
+      <div class="topbar-right" id="topbarControls" hidden>
+        <span class="role-lock-badge" id="lockedRoleBadge" hidden>Tinku · Lab</span>
 
-  <script>
-    (() => {
-      let currentPin = '';
-      let currentOrders = [];
+        <div class="operator-select-wrap" id="adminOperatorWrap">
+          <label for="activeOperatorSelect" class="sr-only">Active Operator</label>
+          <select id="activeOperatorSelect" name="operator" class="operator-select" aria-label="Active Shopfloor Operator">
+            <option value="Rajesh (Founder)">Admin: Rajesh · All</option>
+            <option value="Tinku (Lab)">Act as: Tinku · Lab</option>
+            <option value="Golden (Dispatch)">Act as: Golden · Delivery</option>
+          </select>
+        </div>
 
-      const loginBox = document.getElementById('adminLoginBox');
-      const dashboard = document.getElementById('adminDashboard');
-      const authError = document.getElementById('adminAuthError');
-      const tableWrap = document.getElementById('adminTableContainer');
+        <button type="button" class="btn btn-dark btn-sm" id="openNewOrderBtn">+ Add Order</button>
+        <button type="button" class="btn btn-outline btn-sm" id="batchPrintSlipsBtn">🖨 Batch Slips</button>
+        <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">⬇ CSV</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="refreshOrdersBtn" aria-label="Refresh queue">↻</button>
+        <a href="/" class="btn btn-ghost btn-sm">Store ↗</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="lockSessionBtn">Lock</button>
+      </div>
+    </header>
 
-      async function fetchOrders(pin) {
-        try {
-          const res = await fetch('/api/orders', {
-            headers: { 'x-admin-pin': pin }
-          });
-          if (!res.ok) throw new Error('Unauthorized');
-          const data = await res.json();
-          currentPin = pin;
-          currentOrders = data.orders || [];
-          loginBox.hidden = true;
-          dashboard.hidden = false;
-          renderOrders();
-        } catch (_) {
-          // Fallback to localStorage if viewing static file
-          const localRaw = localStorage.getItem('darpan_studio_orders_v2');
-          if (pin === '841428' && localRaw) {
-            currentOrders = JSON.parse(localRaw);
-            loginBox.hidden = true;
-            dashboard.hidden = false;
-            renderOrders();
-            return;
-          }
-          authError.hidden = false;
-        }
-      }
+    <main class="erp-main">
+      <!-- PIN AUTH GATE (No pre-filled PIN in HTML markup) -->
+      <section id="adminLoginBox" class="login-card" aria-labelledby="loginHeading">
+        <div class="login-head">
+          <span class="login-eyebrow">Gopalganj Lab &amp; Delivery</span>
+          <h1 id="loginHeading">Unlock Shopfloor ERP</h1>
+        </div>
 
-      function renderOrders() {
-        document.getElementById('kpiTotalOrders').textContent = `${currentOrders.length} / 50 PoC`;
-        const gross = currentOrders.reduce((s, o) => s + (o.grandTotal || 0), 0);
-        const collected = currentOrders.reduce((s, o) => s + (o.payNow || 0), 0);
-        document.getElementById('kpiTotalRevenue').textContent = `₹${gross.toLocaleString('en-IN')}`;
-        document.getElementById('kpiCollectedNow').textContent = `₹${collected.toLocaleString('en-IN')}`;
+        <form id="adminPinForm" method="POST" action="/api/orders" novalidate>
+          <div class="form-field">
+            <label for="adminPinInput">Your Personal PIN <span aria-hidden="true">*</span></label>
+            <span class="field-hint">Tinku (Lab), Golden (Delivery), or Rajesh (Admin) PIN</span>
+            <div class="pin-input-row">
+              <input
+                type="password"
+                id="adminPinInput"
+                name="pin"
+                placeholder="Enter 6-digit PIN"
+                inputmode="numeric"
+                autocomplete="current-password"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="done"
+                required
+                minlength="4"
+                aria-describedby="adminAuthError"
+              >
+              <button type="button" class="btn btn-ghost btn-sm" id="togglePinVisBtn" aria-pressed="false" aria-label="Show PIN">Show</button>
+            </div>
+            <p id="adminAuthError" class="field-error" role="alert" hidden>Invalid PIN. Check and retry.</p>
+          </div>
 
-        if (currentOrders.length === 0) {
-          tableWrap.innerHTML = `<div style="padding:2rem; text-align:center; color:#57524e;">No confirmed orders yet. Place a test order on the storefront to see customer print files and shipping labels here.</div>`;
-          return;
-        }
+          <button type="submit" class="btn btn-dark btn-block" id="unlockQueueBtn">Unlock Console →</button>
+        </form>
+      </section>
 
-        tableWrap.innerHTML = `
-          <table class="comparison-table">
+      <!-- PROTECTED ERP WORKSPACE -->
+      <div id="adminDashboard" class="erp-workspace" hidden>
+        <h1 class="sr-only">Order Production and Dispatch Queue</h1>
+
+        <!-- 6-CARD LIVE PIPELINE KPI STRIP -->
+        <section class="kpi-strip" aria-label="Pipeline Stage Summary">
+          <button type="button" class="kpi-card is-active" data-stage-filter="ALL">
+            <div class="kpi-top">
+              <span class="kpi-label">Pilot Total</span>
+              <span class="kpi-sub" id="kpiTotalRevenue">₹0</span>
+            </div>
+            <strong class="kpi-val" id="kpiTotalOrders">0 / 50</strong>
+            <div class="mini-meter" aria-hidden="true"><span id="kpiPilotBar" style="inline-size:0%"></span></div>
+          </button>
+
+          <button type="button" class="kpi-card" data-stage-filter="LAB">
+            <div class="kpi-top">
+              <span class="kpi-label">1. Lab &amp; Frame</span>
+              <span class="kpi-owner">Tinku</span>
+            </div>
+            <strong class="kpi-val" id="kpiLabCount">0</strong>
+            <span class="kpi-foot" id="kpiLabSub">Print · Frame · Proof</span>
+          </button>
+
+          <button type="button" class="kpi-card" data-stage-filter="DISPATCH">
+            <div class="kpi-top">
+              <span class="kpi-label">2. Pack &amp; Ship</span>
+              <span class="kpi-owner">Golden</span>
+            </div>
+            <strong class="kpi-val" id="kpiDispatchCount">0</strong>
+            <span class="kpi-foot" id="kpiDispatchSub">6-Layer · Scale · AWB</span>
+          </button>
+
+          <button type="button" class="kpi-card" data-stage-filter="TRANSIT">
+            <div class="kpi-top">
+              <span class="kpi-label">3. In Transit</span>
+              <span class="kpi-owner">Courier</span>
+            </div>
+            <strong class="kpi-val" id="kpiTransitCount">0</strong>
+            <span class="kpi-foot" id="kpiTransitSub">Live AWB Tracking</span>
+          </button>
+
+          <button type="button" class="kpi-card" data-stage-filter="DELIVERED">
+            <div class="kpi-top">
+              <span class="kpi-label">4. Delivered</span>
+              <span class="kpi-sub kpi-good" id="kpiDamageRate">0% Breakage</span>
+            </div>
+            <strong class="kpi-val" id="kpiDeliveredCount">0</strong>
+            <span class="kpi-foot" id="kpiCollectedNow">0 Completed</span>
+          </button>
+
+          <button type="button" class="kpi-card" data-stage-filter="ISSUES" id="kpiIssuesCard">
+            <div class="kpi-top">
+              <span class="kpi-label">Holds / SLA</span>
+              <span class="kpi-owner">24h SLA</span>
+            </div>
+            <strong class="kpi-val" id="kpiIssuesCount">0</strong>
+            <span class="kpi-foot" id="kpiIssuesSub">All Clear</span>
+          </button>
+        </section>
+
+        <!-- FILTER TABS & INSTANT SEARCH BAR -->
+        <div class="toolbar-row">
+          <div class="filter-pills" role="group" aria-label="Filter queue by station">
+            <button type="button" class="pill-tab is-active" data-tab-filter="ALL">All <span class="pill-count" id="tabCountAll">0</span></button>
+            <button type="button" class="pill-tab" data-tab-filter="LAB">1. Lab Queue <span class="pill-count" id="tabCountLab">0</span></button>
+            <button type="button" class="pill-tab" data-tab-filter="DISPATCH">2. Ready to Pack <span class="pill-count" id="tabCountDispatch">0</span></button>
+            <button type="button" class="pill-tab" data-tab-filter="TRANSIT">3. In Transit <span class="pill-count" id="tabCountTransit">0</span></button>
+            <button type="button" class="pill-tab" data-tab-filter="DELIVERED">4. Delivered <span class="pill-count" id="tabCountDelivered">0</span></button>
+            <button type="button" class="pill-tab" data-tab-filter="ISSUES">Issues <span class="pill-count" id="tabCountIssues">0</span></button>
+            <button type="button" class="pill-tab" data-tab-filter="LEADS" id="leadsFilterTab" hidden>💬 Leads <span class="pill-count" id="tabCountLeads">0</span></button>
+          </div>
+
+          <search class="search-box">
+            <form id="queueSearchForm" action="/admin" method="GET">
+              <label for="queueSearchInput" class="sr-only">Search Order ID, Phone, Name, PIN or AWB</label>
+              <input
+                type="search"
+                id="queueSearchInput"
+                name="q"
+                placeholder="Search DRP ID, phone, PIN, AWB ( / )"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+              >
+            </form>
+          </search>
+        </div>
+
+        <!-- LIVE ORDERS QUEUE TABLE -->
+        <div tabindex="0" role="region" aria-labelledby="queueTableCaption" class="table-wrapper" id="adminTableContainer">
+          <table class="erp-table" id="ordersTable">
+            <caption id="queueTableCaption" class="sr-only">Darpan Color Lab active order workflow queue</caption>
             <thead>
               <tr>
-                <th>Order &amp; Payment ID</th>
-                <th>Customer &amp; Address</th>
-                <th>Items &amp; Print Files</th>
-                <th>Box &amp; Courier Slab</th>
-                <th>Payment Status</th>
+                <th scope="col">Order &amp; SLA</th>
+                <th scope="col">Customer &amp; PIN</th>
+                <th scope="col">Frame Recipe &amp; Files</th>
+                <th scope="col">Checklist</th>
+                <th scope="col">Stage</th>
+                <th scope="col">Box, Courier &amp; Docs</th>
+                <th scope="col">Next Dependency</th>
               </tr>
             </thead>
-            <tbody>
-              ${currentOrders.map((o) => `
-                <tr>
-                  <td>
-                    <strong>${o.orderId}</strong><br>
-                    <small>${o.createdAt}</small><br>
-                    <code style="font-size:0.72rem; color:#15803d;">${o.paymentId || 'PAID'}</code>
-                  </td>
-                  <td>
-                    <strong>${o.customer.name}</strong><br>
-                    <small>📱 ${o.customer.phone}${o.customer.email ? ' • ' + o.customer.email : ''}</small><br>
-                    <small>${o.customer.address}, ${o.customer.city}, ${o.customer.state} - <strong>${o.customer.pincode}</strong></small>
-                  </td>
-                  <td>
-                    ${(o.items || []).map((item) => `
-                      <div style="margin-bottom:0.45rem;">
-                        <strong>${item.qty}× ${item.title}</strong> (${item.mouldingName}, ${item.mountStyle})<br>
-                        <small>Photos (${item.dpi} DPI): ${(item.uploadedPhotos || []).map((p, idx) =>
-                          `<a href="${p.url}" download="${p.name || 'print.jpg'}" target="_blank" style="color:#8e5f1b; font-weight:700; margin-right:6px;">[⬇️ Photo #${idx + 1}]</a>`
-                        ).join('')}</small>
-                      </div>
-                    `).join('')}
-                  </td>
-                  <td>
-                    <strong>${o.boxDimension}</strong><br>
-                    <small>Slab: ${o.chargeableKg} kg • ${o.recommendedCourier}</small>
-                  </td>
-                  <td>
-                    <strong>₹${o.grandTotal.toLocaleString('en-IN')}</strong><br>
-                    <small style="color:#15803d; font-weight:700;">Paid Online: ₹${o.payNow}</small>
-                    ${o.payOnDelivery > 0 ? `<br><small style="color:#b45309; font-weight:700;">Collect COD: ₹${o.payOnDelivery}</small>` : ''}
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
+            <tbody id="ordersTableBody"></tbody>
           </table>
-        `;
-      }
 
-      document.getElementById('adminPinForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        authError.hidden = true;
-        fetchOrders(document.getElementById('adminPinInput').value.trim());
-      });
+          <!-- ABANDONED CHECKOUT LEADS TABLE (Admin Recovery View) -->
+          <table class="erp-table" id="leadsTable" hidden>
+            <caption class="sr-only">Abandoned checkout leads for WhatsApp recovery</caption>
+            <thead>
+              <tr>
+                <th scope="col">Draft Ref</th>
+                <th scope="col">Customer &amp; Mobile</th>
+                <th scope="col">Destination PIN</th>
+                <th scope="col">Customized Frame</th>
+                <th scope="col">Value</th>
+                <th scope="col">Status</th>
+                <th scope="col">Recovery Action</th>
+              </tr>
+            </thead>
+            <tbody id="leadsTableBody"></tbody>
+          </table>
 
-      document.getElementById('refreshOrdersBtn').addEventListener('click', () => {
-        if (currentPin) fetchOrders(currentPin);
-      });
+          <div id="emptyQueueState" class="empty-state" hidden>
+            <strong id="emptyQueueTitle">No items in this view</strong>
+            <span id="emptyQueueHint">Switch station tabs above or log a new order.</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
 
-      document.getElementById('exportCsvBtn').addEventListener('click', () => {
-        if (!currentOrders.length) return;
-        const headers = ['Order ID','Date','Payment ID','Customer Name','Phone','Address','City','State','Pincode','Payment Mode','Order Total','COD Collectable','Box Size','Weight Slab (kg)','Photo URLs'];
-        const rows = currentOrders.map((o) => {
-          const urls = (o.items || []).flatMap((i) => (i.uploadedPhotos || []).map((p) => p.url)).join(' | ');
-          return [
-            o.orderId,
-            `"${o.createdAt}"`,
-            o.paymentId,
-            `"${(o.customer.name || '').replace(/"/g, '""')}"`,
-            o.customer.phone,
-            `"${(o.customer.address || '').replace(/"/g, '""')}"`,
-            `"${o.customer.city}"`,
-            `"${o.customer.state}"`,
-            o.customer.pincode,
-            o.paymentMode === 'prepaid' ? 'Prepaid' : 'COD',
-            o.grandTotal,
-            o.payOnDelivery,
-            o.boxDimension,
-            o.chargeableKg,
-            `"${urls}"`
-          ].join(',');
-        });
-        const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `Darpan_Shiprocket_Manifest_${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-      });
-    })();
-  </script>
+  <!-- SLIDE-OVER ORDER ERP WORKSTATION DRAWER -->
+  <dialog id="orderDrawer" class="drawer-dialog" closedby="any" aria-labelledby="drawerOrderIdTitle">
+    <div class="drawer-shell" id="drawerShellContent">
+      <header class="drawer-header">
+        <div class="drawer-title-group">
+          <div class="drawer-id-row">
+            <h1 id="drawerOrderIdTitle" class="mono-id">DRP-00000</h1>
+            <button type="button" class="icon-chip" id="drawerCopyIdBtn" aria-label="Copy Order ID">Copy ID</button>
+            <span id="drawerStageBadge" class="stage-badge">Lab Queue</span>
+            <span id="drawerSlaBadge" class="sla-chip">On Track</span>
+          </div>
+          <div class="drawer-meta-line" id="drawerMetaLine">Prepaid</div>
+        </div>
+        <div class="drawer-head-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="drawerPrintSlipBtn">🖨 4"×6" Slip</button>
+          <button type="button" class="btn btn-outline btn-sm" id="drawerPrintGstBtn">🧾 GST</button>
+          <form method="dialog">
+            <button type="submit" value="close" class="close-btn" aria-label="Close order workstation">✕</button>
+          </form>
+        </div>
+      </header>
+
+      <!-- 5-NODE VISUAL MILESTONE STEPPER -->
+      <ol class="pipeline-stepper" id="drawerStepper" aria-label="Order fulfillment milestones"></ol>
+
+      <!-- NEXT DEPENDENCY ACTION CALLOUT -->
+      <section class="next-action-bar" id="drawerNextBar" aria-label="Immediate next dependency">
+        <div class="next-action-copy">
+          <span class="next-eyebrow" id="drawerNextOwner">Tinku · Lab</span>
+          <strong id="drawerNextLabel">Verify Photo &amp; 300-DPI</strong>
+        </div>
+        <div class="next-action-btns">
+          <a href="#" target="_blank" rel="noopener" class="btn btn-wa btn-sm" id="drawerContextWaBtn" hidden>💬 WhatsApp</a>
+          <button type="button" class="btn btn-dark btn-sm" id="drawerPrimaryAdvanceBtn">Complete Step →</button>
+        </div>
+      </section>
+
+      <div class="drawer-body">
+        <!-- CUSTOMER, ADD-ONS & EXACT FRAME RECIPE -->
+        <section class="drawer-card" aria-labelledby="secSpecHeading">
+          <div class="card-head-inline">
+            <h2 id="secSpecHeading">1. Production Recipe, Add-Ons &amp; Print Files</h2>
+            <button type="button" class="icon-chip" id="drawerCopyAddressBtn">Copy Ship-To</button>
+          </div>
+          <div id="drawerAddonBanner" class="addon-alert-bar" hidden></div>
+          <div class="spec-two-col">
+            <div id="drawerCustomerBox" class="customer-summary"></div>
+            <div id="drawerItemsBox" class="items-summary"></div>
+          </div>
+        </section>
+
+        <!-- GATE 1: LAB & FRAMING CHECKLIST (TINKU) + PRE-PACK QC PROOF UPLOAD -->
+        <section class="drawer-card" aria-labelledby="secLabHeading">
+          <div class="card-head-inline">
+            <h2 id="secLabHeading">2. Lab &amp; Framing Gate (Tinku)</h2>
+            <span class="gate-counter" id="drawerLabCounter">0 / 4</span>
+          </div>
+
+          <ul class="checklist-stack" id="drawerLabChecklist"></ul>
+
+          <!-- PRE-PACK FINISHED FRAME QC PHOTO PROOF (MOU Dispute Shield) -->
+          <div class="qc-proof-bar">
+            <div class="qc-proof-left" id="drawerProofStatusBox">
+              <strong>Pre-Pack QC Frame Photo</strong>
+              <span class="field-hint">Snap finished frame before handover to Golden</span>
+            </div>
+            <div class="qc-proof-actions">
+              <a href="#" target="_blank" rel="noopener" class="btn btn-outline btn-xs" id="drawerViewProofLink" hidden>View Proof ↗</a>
+              <label for="drawerProofFileInput" class="btn btn-outline btn-xs" id="drawerProofUploadLabel">📷 Attach Proof</label>
+              <input type="file" id="drawerProofFileInput" accept="image/jpeg,image/png,image/webp" capture="environment" class="sr-only">
+            </div>
+          </div>
+        </section>
+
+        <!-- GATE 2: 6-LAYER PACK & COURIER DISPATCH (GOLDEN) -->
+        <section class="drawer-card" id="drawerDispatchSection" aria-labelledby="secDispatchHeading">
+          <div class="card-head-inline">
+            <h2 id="secDispatchHeading">3. Armored Pack &amp; Delivery Gate (Golden)</h2>
+            <span class="gate-counter" id="drawerPackCounter">0 / 4</span>
+          </div>
+
+          <div class="lock-notice" id="drawerPackLockNotice" hidden>
+            🔒 Locked: Tinku must complete all 4 Lab &amp; Framing steps first.
+          </div>
+
+          <!-- COURIER, WEIGHT & AWB BINDING FORM -->
+          <form id="drawerLogisticsForm" class="logistics-grid" novalidate>
+            <div class="form-field">
+              <label for="drawerCourierSelect">Courier Partner</label>
+              <select id="drawerCourierSelect" name="courierPartner">
+                <option value="Delhivery">Delhivery Surface</option>
+                <option value="Blue Dart">Blue Dart Express</option>
+                <option value="Xpressbees">Xpressbees</option>
+                <option value="Shiprocket">Shiprocket Aggregator</option>
+                <option value="India Post">India Post Speed Post</option>
+                <option value="Local Hand Delivery">Gopalganj Local Delivery</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="drawerWeightInput">Scale Weight (kg)</label>
+              <input
+                type="text"
+                id="drawerWeightInput"
+                name="actualWeightKg"
+                inputmode="decimal"
+                placeholder="e.g. 1.76"
+                autocorrect="off"
+                spellcheck="false"
+              >
+              <span class="field-hint" id="drawerSlabHint">Slab: 2.0 kg</span>
+            </div>
+
+            <div class="form-field form-field-wide">
+              <label for="drawerAwbInput">AWB / Tracking Number <span aria-hidden="true">*</span></label>
+              <div class="awb-input-row">
+                <input
+                  type="text"
+                  id="drawerAwbInput"
+                  name="awbNumber"
+                  placeholder="Scan or type AWB to unlock dispatch"
+                  autocorrect="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                >
+                <button type="submit" class="btn btn-outline btn-sm" id="saveLogisticsBtn">Save AWB</button>
+                <a href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" id="drawerTrackLink" hidden>Track ↗</a>
+              </div>
+              <p id="drawerAwbError" class="field-error" hidden>Enter valid AWB number before binding courier.</p>
+            </div>
+          </form>
+
+          <ul class="checklist-stack" id="drawerPackChecklist"></ul>
+        </section>
+
+        <!-- GATE 3: DELIVERY CLOSURE, ISSUES & AUDIT LOG -->
+        <section class="drawer-card" aria-labelledby="secClosureHeading">
+          <div class="card-head-inline">
+            <h2 id="secClosureHeading">4. Delivery Closure &amp; Exceptions</h2>
+            <span id="drawerDeliveryTimestamp" class="gate-counter">Pending</span>
+          </div>
+
+          <div class="closure-actions" id="drawerClosureActions"></div>
+
+          <details class="erp-details" id="drawerIssueDetails">
+            <summary>Flag Breakage, Defect or Hold (24-Hr Replacement)</summary>
+            <div class="details-body">
+              <form id="drawerIssueForm" class="issue-form" novalidate>
+                <div class="form-field">
+                  <label for="issueTypeSelect">Responsibility Bucket (Partner MOU)</label>
+                  <select id="issueTypeSelect" name="issueType">
+                    <option value="TRANSIT_BREAKAGE_P3">Transit Breakage · Golden Delivery Bucket</option>
+                    <option value="LAB_DEFECT_P2">Print / Frame Defect · Tinku Lab Bucket</option>
+                    <option value="COURIER_NDR_DELAY">Courier NDR / Address Delay</option>
+                    <option value="PHOTO_HOLD">Low-DPI / Waiting on Customer Photo</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="issueNotesInput">Short Issue Note</label>
+                  <input type="text" id="issueNotesInput" name="issueNotes" placeholder="e.g. Corner cracked in transit, unboxed video verified">
+                </div>
+                <div class="issue-btn-row">
+                  <button type="submit" class="btn btn-danger btn-sm">Put on Hold / Flag Issue</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="triggerReprintBtn" hidden>↻ Reset Lab for 24h Replacement</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="resumeIssueBtn" hidden>Resume Pipeline</button>
+                </div>
+              </form>
+            </div>
+          </details>
+
+          <details class="erp-details">
+            <summary>Shopfloor Notes &amp; Darkroom Photo Purge</summary>
+            <div class="details-body">
+              <form id="drawerNotesForm" class="issue-form">
+                <div class="form-field">
+                  <label for="internalNotesInput">Internal Shopfloor Note</label>
+                  <textarea id="internalNotesInput" name="internalNotes" rows="2" placeholder="Special crop request, gift note, or Gorakhpur lab ETA"></textarea>
+                </div>
+                <div class="issue-btn-row">
+                  <button type="submit" class="btn btn-outline btn-sm">Save Note</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="purgePhotosBtn" hidden>🔒 Purge Cloud Photos (14d Rule)</button>
+                </div>
+              </form>
+            </div>
+          </details>
+
+          <details class="erp-details">
+            <summary>Timestamped Audit Log (<span id="drawerLogCount">0</span>)</summary>
+            <div class="details-body">
+              <ul class="audit-log-list" id="drawerAuditList"></ul>
+            </div>
+          </details>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- + ADD MANUAL / WHATSAPP ORDER MODAL -->
+  <dialog id="newOrderDialog" class="modal-dialog" closedby="any" aria-labelledby="newOrderModalTitle">
+    <div class="modal-shell">
+      <header class="drawer-header">
+        <h1 id="newOrderModalTitle">Log Direct / WhatsApp Order</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="close-btn" aria-label="Close">✕</button>
+        </form>
+      </header>
+      <form id="newOrderForm" class="modal-body" novalidate>
+        <div class="grid-2">
+          <div class="form-field">
+            <label for="moName">Customer Name *</label>
+            <input type="text" id="moName" name="name" autocomplete="name" required minlength="2">
+          </div>
+          <div class="form-field">
+            <label for="moPhone">WhatsApp Mobile *</label>
+            <input type="tel" id="moPhone" name="phone" inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile" required>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-field">
+            <label for="moPin">PIN Code *</label>
+            <input type="text" id="moPin" name="pincode" inputmode="numeric" pattern="[1-8][0-9]{5}" maxlength="6" required>
+          </div>
+          <div class="form-field">
+            <label for="moCity">City *</label>
+            <input type="text" id="moCity" name="city" required>
+          </div>
+          <div class="form-field">
+            <label for="moState">State *</label>
+            <input type="text" id="moState" name="state" value="Bihar" required>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="moAddress">Full Delivery Address *</label>
+          <textarea id="moAddress" name="address" rows="2" required minlength="6"></textarea>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-field">
+            <label for="moPack">Frame Pack *</label>
+            <select id="moPack" name="pack">
+              <option value="Set of 3 Frames (8&quot;×12&quot;)" data-slots="3" data-size="8x12" data-box="36×26×9.5 cm" data-kg="1.78" data-price="2299">Set of 3 (8"×12")</option>
+              <option value="Set of 6 Gallery Wall (8&quot;×12&quot;)" data-slots="6" data-size="8x12" data-box="38×28×16 cm" data-kg="3.40" data-price="2999">Set of 6 (8"×12")</option>
+              <option value="Restored Heirloom Frame (10&quot;×15&quot;)" data-slots="1" data-size="10x15" data-box="42×32×7 cm" data-kg="1.50" data-price="2299">Heirloom Restore (10"×15")</option>
+              <option value="Single Frame (8&quot;×12&quot;)" data-slots="1" data-size="8x12" data-box="36×26×6 cm" data-kg="0.95" data-price="1799">Single (8"×12")</option>
+              <option value="Statement Frame (12&quot;×18&quot;)" data-slots="1" data-size="12x18" data-box="52×38×8 cm" data-kg="2.40" data-price="2499">Large 12"×18" (Gorakhpur)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="moMoulding">Moulding</label>
+            <select id="moMoulding" name="moulding">
+              <option value="Classic Walnut">Classic Walnut</option>
+              <option value="Matte Black">Matte Black</option>
+              <option value="Warm Teak">Warm Teak</option>
+              <option value="Antique Gold">Antique Gold</option>
+              <option value="Gallery White">Gallery White</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="moAmount">Amount Paid (₹) *</label>
+            <input type="text" id="moAmount" name="amount" inputmode="numeric" value="2299" required>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-field">
+            <label for="moPayId">UPI / Razorpay Ref *</label>
+            <input type="text" id="moPayId" name="paymentId" value="UPI_WA_PAID" autocorrect="off" spellcheck="false" required>
+          </div>
+          <div class="form-field">
+            <label for="moChannel">Channel</label>
+            <select id="moChannel" name="channel">
+              <option value="DIRECT">WhatsApp / Direct</option>
+              <option value="CREATOR">Creator Code</option>
+              <option value="PAID">Meta Paid Ad</option>
+              <option value="QR_REPEAT">Back-of-Frame QR</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="inline-checks">
+          <label><input type="checkbox" id="moGiftWrap"> 🎁 Gift Wrap (+₹99 included)</label>
+          <label><input type="checkbox" id="moExtraStrips"> 🧲 +8 Extra 3M Strips</label>
+          <label><input type="checkbox" id="moFreeRepair"> ✨ Photo Repair</label>
+        </div>
+
+        <p id="moFormError" class="field-error" hidden>Fill all required fields.</p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelNewOrderBtn">Cancel</button>
+          <button type="submit" class="btn btn-dark" id="submitNewOrderBtn">Create DRP Order →</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- LIVE TOAST STATUS REGION -->
+  <div id="erpToastRegion" class="toast-stack" role="status" aria-live="polite"></div>
+
+  <!-- PRINT TARGET (4x6 Thermal Slips OR A4 GST Tax Invoice) -->
+  <section id="printSlipSheet" class="print-slip" aria-label="Printable Dispatch Slip or GST Invoice"></section>
+
+  <script src="/admin.js" defer></script>
 </body>
 </html>

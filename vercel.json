@@ -1,10 +1,33 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.js" },
-    { "source": "/v2", "destination": "/v2/index.html" },
-    { "source": "/v2/", "destination": "/v2/index.html" },
+    { "source": "/api/:path*", "destination": "/api/index.js" },
     { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/admin/", "destination": "/admin.html" }
+    { "source": "/admin/", "destination": "/admin.html" },
+    { "source": "/", "destination": "/v3/index.html" },
+    { "source": "/index.html", "destination": "/v3/index.html" },
+    { "source": "/styles.css", "destination": "/v3/styles.css" },
+    { "source": "/app.js", "destination": "/v3/app.js" },
+    { "source": "/about", "destination": "/v3/about.html" },
+    { "source": "/about.html", "destination": "/v3/about.html" },
+    { "source": "/contact", "destination": "/v3/contact.html" },
+    { "source": "/contact.html", "destination": "/v3/contact.html" },
+    { "source": "/privacy", "destination": "/v3/privacy.html" },
+    { "source": "/privacy.html", "destination": "/v3/privacy.html" },
+    { "source": "/refund-policy", "destination": "/v3/refund-policy.html" },
+    { "source": "/refund-policy.html", "destination": "/v3/refund-policy.html" },
+    { "source": "/shipping", "destination": "/v3/shipping.html" },
+    { "source": "/shipping.html", "destination": "/v3/shipping.html" },
+    { "source": "/terms", "destination": "/v3/terms.html" },
+    { "source": "/terms.html", "destination": "/v3/terms.html" },
+    { "source": "/mobile", "destination": "/v3/mobile.html" },
+    { "source": "/mobile.html", "destination": "/v3/mobile.html" },
+    { "source": "/rooms/:path*", "destination": "/v3/rooms/:path*" },
+    { "source": "/samples/:path*", "destination": "/v3/samples/:path*" },
+    { "source": "/walls/:path*", "destination": "/v3/walls/:path*" },
+    { "source": "/v3", "destination": "/v3/index.html" },
+    { "source": "/v3/", "destination": "/v3/index.html" },
+    { "source": "/v2", "destination": "/v2/index.html" },
+    { "source": "/v2/", "destination": "/v2/index.html" }
   ]
 }

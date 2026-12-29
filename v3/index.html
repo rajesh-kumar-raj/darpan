@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DARPAN COLOR LAB | Custom Photo Frames</title>
+<meta name="description" content="100-year wet-chemical silver-halide photo prints in handcrafted frames with 2mm shatterproof acrylic. Free WhatsApp proof before dispatch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<!-- Meta Pixel Code (Framerr Pixel: 1077444722079267) -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1077444722079267');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1077444722079267&amp;ev=PageView&amp;noscript=1" alt=""></noscript>
+<!-- End Meta Pixel Code -->
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="./index.html" class="logo" aria-label="Darpan Color Lab Home">
+      <span class="logo-dot" aria-hidden="true"></span>
+      <span class="logo-word">DARPAN</span>
+      <span class="logo-tag">COLOR LAB</span>
+    </a>
+    <nav class="topbar-nav hide-sm" aria-label="Page sections">
+      <a href="#happy-customers">Room Ideas</a>
+      <a href="#frame-engineering">The Craft</a>
+      <a href="#why-darpan-compare">Compare</a>
+      <a href="./about.html">Our Lab</a>
+    </nav>
+    <div class="topbar-actions">
+      <a href="https://wa.me/918106511911?text=Hi%20Darpan%20Color%20Lab!%20I%20have%20a%20question%20about%20custom%20photo%20frames." target="_blank" rel="noopener" class="wa-concierge-link" title="Chat with our Gopalganj Lab">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="wa-concierge-text">WhatsApp</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main class="studio-shell" id="studioTopSection">
+  <!-- LEFT / STICKY VISUAL ROOM STAGE -->
+  <section class="canvas-pane" id="roomStage" data-wall="alabaster" aria-label="Live Frame Wall Preview">
+    <div class="canvas-hud-top">
+      <div class="hud-pill" role="radiogroup" aria-label="Wall paint color">
+        <span class="hud-label">Wall:</span>
+        <button type="button" role="radio" aria-checked="true" class="wall-dot active" data-wall-color="alabaster" title="Gallery Alabaster" aria-label="Gallery Alabaster"></button>
+        <button type="button" role="radio" aria-checked="false" class="wall-dot" data-wall-color="stone" title="Warm Cream Stone" aria-label="Warm Cream Stone"></button>
+        <button type="button" role="radio" aria-checked="false" class="wall-dot" data-wall-color="sage" title="Pistachio Sage" aria-label="Pistachio Sage"></button>
+        <button type="button" role="radio" aria-checked="false" class="wall-dot" data-wall-color="obsidian" title="Royal Charcoal" aria-label="Royal Charcoal"></button>
+      </div>
+      <div class="hud-pill dpi-pill" id="dpiIndicator" role="status" aria-live="polite">
+        <span class="status-dot good" id="dpiDot"></span>
+        <span id="dpiText">285 DPI · Sharp</span>
+      </div>
+    </div>
+
+    <div class="room-camera-viewport" id="roomCameraViewport">
+      <div class="room-scene" id="roomScene">
+        <img src="./rooms/stage-alabaster.jpg" alt="Real Indian living room wall and 7-ft 3-seater sofa scale preview" class="room-scene-bg" id="roomSceneBg" width="1152" height="1640">
+        <div class="gallery-wall" id="galleryWallStage" data-pack-layout="trio" data-size-scale="8x12"></div>
+      </div>
+    </div>
+
+    <div class="canvas-hud-bottom">
+      <span id="stageSpecSummary" class="spec-summary-text">3 × 8"×12" · 31" (37% sofa)</span>
+      <button type="button" class="stage-photo-pill" id="stageSlotUploadBtn" aria-label="Upload or change photo for selected frame">
+        📷 Upload #1
+      </button>
+    </div>
+  </section>
+
+  <!-- RIGHT / CONVERSION-ENGINEERED INSPECTOR -->
+  <aside class="inspector-pane" aria-label="Frame Customization Controls">
+    <div class="inspector-scroll">
+      <div class="inspector-header">
+        <div class="trust-eyebrow-row">
+          <span class="verified-lab-pill" id="heroEyebrowBadge">24–36h Dispatch</span>
+        </div>
+        <h1 id="heroHeadline">Custom Photo Frames</h1>
+        <p id="heroSubheadline">100-yr chemical prints · 2mm acrylic · No-nail 3M mount.</p>
+      </div>
+
+      <!-- STEP 1: SLIM 1-ROW PHOTO ACTION (DIRECT WALL UPLOAD + WHATSAPP LATER) -->
+      <div class="cfg-section">
+        <div class="cfg-label-row">
+          <span class="cfg-title">1. Photos</span>
+          <span class="cfg-hint" id="slotCounterHint">Tap frame on wall or upload (0/3)</span>
+        </div>
+
+        <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/webp" multiple class="sr-only">
+        <input type="file" id="singleSlotFileInput" accept="image/jpeg,image/png,image/webp" class="sr-only">
+
+        <div class="photo-slim-row">
+          <label for="photoFileInput" class="slim-upload-btn" id="uploadDropzone">
+            <span class="slim-up-icon" aria-hidden="true">↑</span>
+            <span id="uploadFileName">Upload Photos (0/3)</span>
+          </label>
+          <button type="button" class="slim-wa-later-btn" id="waLaterToggleBtn" aria-pressed="false">
+            💬 WhatsApp Later
+          </button>
+        </div>
+
+        <label class="free-repair-pill">
+          <input type="checkbox" id="freePhotoRepairCheck">
+          <span>✨ Repair / enhance old or blurry photos <strong class="free-tag">FREE</strong></span>
+        </label>
+
+        <p id="whatsappLaterPane" class="wa-later-micro" hidden>
+          ✓ Order now · Share photos post-checkout on <strong>+91 81065 11911</strong> for a free crop proof.
+        </p>
+      </div>
+
+      <!-- STEP 2: PACK -->
+      <div class="cfg-section">
+        <div class="cfg-label-row">
+          <span class="cfg-title">2. Pack</span>
+          <span class="cfg-hint" id="packSavingHint">Save ₹798</span>
+        </div>
+        <div class="segmented-grid" role="radiogroup" aria-label="Pack Type">
+          <button type="button" role="radio" aria-checked="false" class="seg-btn" data-pack="single" data-slots="1">
+            <strong>Single</strong>
+            <small>1 Frame</small>
+          </button>
+          <button type="button" role="radio" aria-checked="true" class="seg-btn active" data-pack="trio" data-slots="3">
+            <strong>Set of 3</strong>
+            <small>Save 33%</small>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="seg-btn" data-pack="gallery6" data-slots="6">
+            <strong>Set of 6</strong>
+            <small>Save 45%</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 3: SIZE -->
+      <div class="cfg-section">
+        <div class="cfg-label-row">
+          <span class="cfg-title">3. Size</span>
+          <span class="cfg-hint" id="mountTypeHint">Table + Wall</span>
+        </div>
+        <div class="size-tiles" role="radiogroup" aria-label="Frame Size">
+          <button type="button" role="radio" aria-checked="false" class="size-tile" data-size="6x8" data-single-price="499" data-trio-price="1099" data-gallery6-price="1399" data-w-in="6" data-h-in="8" data-mount="Table + Wall">
+            <span class="st-dim">6" × 8"</span>
+            <span class="st-sub" data-size-sub="6x8">₹366/ea</span>
+          </button>
+          <button type="button" role="radio" aria-checked="true" class="size-tile active" data-size="8x12" data-single-price="699" data-trio-price="1399" data-gallery6-price="1699" data-w-in="8" data-h-in="12" data-mount="Table + Wall">
+            <span class="st-dim">8" × 12"</span>
+            <span class="st-sub" data-size-sub="8x12">₹466/ea</span>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="size-tile" data-size="12x18" data-single-price="1199" data-trio-price="2499" data-gallery6-price="3699" data-w-in="12" data-h-in="18" data-mount="No-Nail 3M">
+            <span class="st-dim">12" × 18"</span>
+            <span class="st-sub" data-size-sub="12x18">₹833/ea</span>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="size-tile" data-size="16x24" data-single-price="1899" data-trio-price="3999" data-gallery6-price="5999" data-w-in="16" data-h-in="24" data-mount="Steel Wall Mount">
+            <span class="st-dim">16" × 24"</span>
+            <span class="st-sub" data-size-sub="16x24">₹1,333/ea</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 4: FRAME & MAT -->
+      <div class="cfg-section">
+        <div class="cfg-label-row">
+          <span class="cfg-title">4. Frame</span>
+          <span class="cfg-hint" id="selectedMouldingLabel">Matte Black</span>
+        </div>
+        <div class="swatch-strip" role="radiogroup" aria-label="Frame Color">
+          <button type="button" role="radio" aria-checked="true" class="color-circle active" data-moulding="black" data-moulding-name="Matte Black" data-moulding-price="0">
+            <span class="c-ring ring-black"></span>
+            <span class="c-name">Black</span>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="color-circle" data-moulding="white" data-moulding-name="Gallery White" data-moulding-price="0">
+            <span class="c-ring ring-white"></span>
+            <span class="c-name">White</span>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="color-circle" data-moulding="teak" data-moulding-name="Warm Teak" data-moulding-price="50">
+            <span class="c-ring ring-teak"></span>
+            <span class="c-name">Teak</span>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="color-circle" data-moulding="walnut" data-moulding-name="Dark Walnut" data-moulding-price="50">
+            <span class="c-ring ring-walnut"></span>
+            <span class="c-name">Walnut</span>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="color-circle" data-moulding="gold" data-moulding-name="Royal Gold" data-moulding-price="120">
+            <span class="c-ring ring-gold"></span>
+            <span class="c-name">Gold</span>
+          </button>
+        </div>
+        <div class="quick-toggles-grid">
+          <div class="mini-pill-group" role="radiogroup" aria-label="Mat Border">
+            <button type="button" role="radio" aria-checked="true" class="mini-pill active" data-mount-style="museum" data-mount-price="0">Mat</button>
+            <button type="button" role="radio" aria-checked="false" class="mini-pill" data-mount-style="fullbleed" data-mount-price="0">Full Bleed</button>
+            <button type="button" role="radio" aria-checked="false" class="mini-pill" data-mount-style="ivory" data-mount-price="49">Ivory</button>
+            <button type="button" role="radio" aria-checked="false" class="mini-pill" data-mount-style="polaroid" data-mount-price="49">Caption</button>
+          </div>
+          <div class="mini-pill-group" role="radiogroup" aria-label="Orientation">
+            <button type="button" role="radio" aria-checked="true" class="mini-pill active" data-orient="portrait" title="Portrait">▯ Portrait</button>
+            <button type="button" role="radio" aria-checked="false" class="mini-pill" data-orient="landscape" title="Landscape">▭ Landscape</button>
+            <button type="button" role="radio" aria-checked="false" class="mini-pill" data-orient="square" title="Square">□ Square</button>
+          </div>
+        </div>
+        <div class="caption-inline-box" id="customCaptionControls" hidden>
+          <label for="captionTitleInput" class="sr-only">Caption text</label>
+          <input type="text" id="captionTitleInput" maxlength="45" value="Forever &amp; Always · 12.11.2026" placeholder="Custom caption or date...">
+        </div>
+      </div>
+
+      <!-- CROP, TONE & PAPER FINISH -->
+      <details class="fine-tune-drawer" id="fineTuneDrawer">
+        <summary>Crop, tone &amp; paper finish</summary>
+        <div class="fine-tune-body">
+          <div class="ft-row">
+            <span>Tone</span>
+            <div class="mini-pill-group" role="radiogroup" aria-label="Filter">
+              <button type="button" role="radio" aria-checked="true" class="mini-pill active" data-filter="none">Natural</button>
+              <button type="button" role="radio" aria-checked="false" class="mini-pill" data-filter="bw">B&amp;W</button>
+              <button type="button" role="radio" aria-checked="false" class="mini-pill" data-filter="vintage">Warm</button>
+            </div>
+          </div>
+          <div class="ft-row">
+            <span>Paper</span>
+            <div class="mini-pill-group" role="radiogroup" aria-label="Paper Finish">
+              <button type="button" role="radio" aria-checked="true" class="mini-pill active" data-finish="Anti-Glare Matte Lustre">Matte</button>
+              <button type="button" role="radio" aria-checked="false" class="mini-pill" data-finish="High Gloss">Gloss</button>
+            </div>
+          </div>
+          <div class="ft-row slider-row">
+            <label for="zoomRange">Zoom (<span id="zoomVal">100%</span>)</label>
+            <input type="range" id="zoomRange" min="100" max="180" value="100" step="2" aria-valuetext="100%">
+            <button type="button" class="reset-link" id="resetCropBtn">Reset</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- COMPACT 1-LINE DELIVERY BAR -->
+      <div class="inline-trust-card">
+        <div class="eta-inline-row">
+          <span class="eta-live-text" id="inlineEtaDisplay">🚚 Delivery: <strong>3–5 Days</strong></span>
+          <div class="inline-pin-box">
+            <label for="quickPinInput" class="sr-only">Enter PIN code</label>
+            <input type="text" id="quickPinInput" inputmode="numeric" maxlength="6" placeholder="PIN Code">
+            <button type="button" id="quickPinCheckBtn">Check</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STICKY CONVERSION DOCK -->
+    <div class="purchase-dock">
+      <div class="bundle-nudge" id="aovUpsellAlert" hidden>
+        <span>Switch to <strong>Set of 3</strong> · Save 33% + Free Shipping</span>
+        <button type="button" class="nudge-btn" id="quickUpgradeTrioBtn">Upgrade →</button>
+      </div>
+      <div class="dock-main-row">
+        <div class="dock-price-block">
+          <div class="dock-price-line">
+            <strong class="dock-price" id="liveTotalPrice">₹1,299</strong>
+            <s class="dock-compare" id="liveComparePrice">₹2,097</s>
+            <span class="dock-save" id="liveSavingsBadge">Save ₹798</span>
+            <button type="button" class="dock-coupon-chip" id="dockCouponChip" hidden aria-label="Remove applied coupon code"></button>
+          </div>
+          <span class="dock-sub" id="liveShippingNote">Free shipping · WhatsApp frame proof</span>
+        </div>
+        <div class="dock-cta-group">
+          <button type="button" class="btn-buy" id="directCheckoutBtn">Order Now →</button>
+          <button type="button" class="btn-wa-icon" id="orderOnWhatsAppBtn" title="Order on WhatsApp" aria-label="Order on WhatsApp">
+            💬
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- BEAT 2: VISUAL ROOM INSPIRATION -->
+<section id="happy-customers" class="customer-walls-section" aria-label="Room Setups">
+  <div class="walls-section-bar">
+    <div>
+      <span class="walls-eyebrow">INDIAN HOMES</span>
+      <h2>Tap a Wall to Load Setup</h2>
+    </div>
+    <div class="walls-bar-actions">
+      <button type="button" class="view-mode-btn active" id="viewRibbonModeBtn">∞ Scroll</button>
+      <button type="button" class="view-mode-btn" id="viewGridModeBtn">⊞ All 6</button>
+    </div>
+  </div>
+  <div class="ribbon-viewport" id="customerRibbonViewport">
+    <div class="ribbon-track" id="customerRibbonTrack">
+      <button type="button" class="customer-wall-shot" data-preset-pack="gallery6" data-preset-size="8x12" data-preset-moulding="black" data-wall-tag="Set of 6 · 8×12&quot; Matte Black">
+        <img src="./walls/indian-living-sofa-6-black.jpg" alt="Indian living room wall above sofa with 6 Matte Black photo frames" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 6 · 8×12" Black</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="trio" data-preset-size="12x18" data-preset-moulding="teak" data-wall-tag="Set of 3 · 12×18&quot; Warm Teak">
+        <img src="./walls/indian-bedroom-trio-teak.jpg" alt="Master bedroom wall with 3 Warm Teak photo frames" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 3 · 12×18" Teak</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="single" data-preset-size="16x24" data-preset-moulding="walnut" data-wall-tag="Statement 16×24&quot; Dark Walnut">
+        <img src="./walls/indian-parents-16x24-walnut.jpg" alt="Hallway console with 16x24 Dark Walnut portrait frame" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">16×24" Walnut</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="gallery6" data-preset-size="8x12" data-preset-moulding="white" data-wall-tag="Set of 6 · 8×12&quot; Gallery White">
+        <img src="./walls/indian-study-diwan-6-white.jpg" alt="Study room wall with 6 Gallery White family frames" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 6 · White</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="gallery6" data-preset-size="12x18" data-preset-moulding="teak" data-wall-tag="Set of 6 · 12×18&quot; Warm Teak">
+        <img src="./walls/indian-hallway-6-teak.jpg" alt="Corridor wall with 6 Warm Teak family frames" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 6 · 12×18" Teak</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="trio" data-preset-size="8x12" data-preset-moulding="gold" data-wall-tag="Set of 3 · 8×12&quot; Royal Gold">
+        <img src="./walls/indian-festive-trio-gold.jpg" alt="Living room wall with 3 Royal Gold wedding frames" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 3 · Gold</span>
+      </button>
+      <!-- Duplicate track items for seamless marquee -->
+      <button type="button" class="customer-wall-shot" data-preset-pack="gallery6" data-preset-size="8x12" data-preset-moulding="black" data-wall-tag="Set of 6 · 8×12&quot; Matte Black" aria-hidden="true" tabindex="-1">
+        <img src="./walls/indian-living-sofa-6-black.jpg" alt="" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 6 · 8×12" Black</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="trio" data-preset-size="12x18" data-preset-moulding="teak" data-wall-tag="Set of 3 · 12×18&quot; Warm Teak" aria-hidden="true" tabindex="-1">
+        <img src="./walls/indian-bedroom-trio-teak.jpg" alt="" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 3 · 12×18" Teak</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="single" data-preset-size="16x24" data-preset-moulding="walnut" data-wall-tag="Statement 16×24&quot; Dark Walnut" aria-hidden="true" tabindex="-1">
+        <img src="./walls/indian-parents-16x24-walnut.jpg" alt="" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">16×24" Walnut</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="gallery6" data-preset-size="8x12" data-preset-moulding="white" data-wall-tag="Set of 6 · 8×12&quot; Gallery White" aria-hidden="true" tabindex="-1">
+        <img src="./walls/indian-study-diwan-6-white.jpg" alt="" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 6 · White</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="gallery6" data-preset-size="12x18" data-preset-moulding="teak" data-wall-tag="Set of 6 · 12×18&quot; Warm Teak" aria-hidden="true" tabindex="-1">
+        <img src="./walls/indian-hallway-6-teak.jpg" alt="" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 6 · 12×18" Teak</span>
+      </button>
+      <button type="button" class="customer-wall-shot" data-preset-pack="trio" data-preset-size="8x12" data-preset-moulding="gold" data-wall-tag="Set of 3 · 8×12&quot; Royal Gold" aria-hidden="true" tabindex="-1">
+        <img src="./walls/indian-festive-trio-gold.jpg" alt="" loading="lazy" width="320" height="240">
+        <span class="wall-shot-pill">Set of 3 · Gold</span>
+      </button>
+    </div>
+  </div>
+  <div class="walls-masonry-grid" id="wallsMasonryGrid" hidden></div>
+</section>
+
+<!-- BEAT 3: 4-ACROSS VISUAL CRAFT STRIP -->
+<section id="frame-engineering" class="bento-strip" aria-label="Archival Craft">
+  <div class="bento-container">
+    <div class="usp-section-header">
+      <span class="walls-eyebrow">THE CRAFT</span>
+      <h2>Built for 100 Years</h2>
+    </div>
+    <div class="bento-grid">
+      <article class="bento-card bento-card-dark">
+        <div class="bento-visual">
+          <img src="../v2/usps/usp-silver-halide-lab.jpg" alt="Silver-Halide Chemical Lab Print vs CMYK Inkjet Dots" loading="lazy" width="640" height="360">
+        </div>
+        <div class="bento-copy">
+          <h3>100-Yr Lab Paper</h3>
+          <p>Wet-chemical silver-halide. Zero dots.</p>
+        </div>
+      </article>
+      <article class="bento-card">
+        <div class="bento-visual">
+          <img src="../v2/usps/usp-optical-acrylic.jpg" alt="2mm Optical Cast Acrylic clarity and impact test" loading="lazy" width="640" height="360">
+        </div>
+        <div class="bento-copy">
+          <h3>2mm Cast Acrylic</h3>
+          <p>Glass clarity. 10× shatterproof.</p>
+        </div>
+      </article>
+      <article class="bento-card">
+        <div class="bento-visual">
+          <img src="../v2/usps/usp-exploded-layers.jpg" alt="4-Layer Exploded Frame Architecture" loading="lazy" width="640" height="360">
+        </div>
+        <div class="bento-copy">
+          <h3>4-Layer Sealed Core</h3>
+          <p>V-nailed frame &amp; moisture-proof MDF.</p>
+        </div>
+      </article>
+      <article class="bento-card">
+        <div class="bento-visual">
+          <img src="../v2/usps/usp-mount-dropshield.jpg" alt="No-Nail Wall Strips and 6-Layer Foam Armor" loading="lazy" width="640" height="360">
+        </div>
+        <div class="bento-copy">
+          <h3>No-Nail + 6-Layer Box</h3>
+          <p>3M strips &amp; 24-hr free replacement.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- BEAT 4: SIDE-BY-SIDE COMPARE + QUICK ANSWERS -->
+<section id="why-darpan-compare" class="compare-faq-section" aria-label="Comparison and Quick Answers">
+  <div class="bento-container compare-faq-split">
+    <div>
+      <div class="usp-section-header">
+        <span class="walls-eyebrow">WHY DARPAN</span>
+        <h2>Darpan vs. Others</h2>
+      </div>
+      <div class="compare-table-wrap" tabindex="0" role="region" aria-label="Darpan versus ordinary frames">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th scope="col">Spec</th>
+              <th scope="col" class="darpan-col">Darpan</th>
+              <th scope="col">Others</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Print</th>
+              <td class="darpan-col"><strong>✓ 100-Yr Chemical Paper</strong></td>
+              <td>✕ Fading Inkjet</td>
+            </tr>
+            <tr>
+              <th scope="row">Front</th>
+              <td class="darpan-col"><strong>✓ 2mm Cast Acrylic</strong></td>
+              <td>✕ 0.5mm PVC Sheet</td>
+            </tr>
+            <tr>
+              <th scope="row">QC</th>
+              <td class="darpan-col"><strong>✓ WhatsApp Frame Photo</strong></td>
+              <td>✕ Blind Dispatch</td>
+            </tr>
+            <tr>
+              <th scope="row">Mount</th>
+              <td class="darpan-col"><strong>✓ No-Nail 3M + Hooks</strong></td>
+              <td>✕ Nails Only</td>
+            </tr>
+            <tr>
+              <th scope="row">Transit</th>
+              <td class="darpan-col"><strong>✓ 24-Hr Free Replace</strong></td>
+              <td>✕ 7-Day Return</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="usp-section-header">
+        <span class="walls-eyebrow">FAQ</span>
+        <h2>Quick Answers</h2>
+      </div>
+      <div class="compact-faq" role="region" aria-label="Frequently Asked Questions">
+        <details>
+          <summary>Send photos on WhatsApp later?</summary>
+          <p>Yes. Pick <strong>"WhatsApp Later"</strong> in Step 1 and send to <strong>+91 81065 11911</strong>.</p>
+        </details>
+        <details>
+          <summary>Pan-India delivery time?</summary>
+          <p>24–36h dispatch. 2–4 days East/NCR, 4–6 days pan-India.</p>
+        </details>
+        <details>
+          <summary>Will phone photos print sharp?</summary>
+          <p>Yes. Live DPI check + lab QC. Blurry files pause first.</p>
+        </details>
+        <details>
+          <summary>Damaged in transit?</summary>
+          <p>Free 24-hr replacement on WhatsApp. Zero return pickup.</p>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="footer-container">
+    <div class="footer-trust-ribbon" aria-label="Darpan Archival Guarantees">
+      <span><b class="trust-tick" aria-hidden="true">✓</b> 100-Yr Chemical Paper</span>
+      <span class="trust-pipe" aria-hidden="true">|</span>
+      <span><b class="trust-tick" aria-hidden="true">✓</b> WhatsApp Frame Proof</span>
+      <span class="trust-pipe" aria-hidden="true">|</span>
+      <span><b class="trust-tick" aria-hidden="true">✓</b> 24-Hr Free Replacement</span>
+      <span class="trust-pipe" aria-hidden="true">|</span>
+      <span><b class="trust-tick" aria-hidden="true">✓</b> 27,000+ PIN Codes</span>
+    </div>
+
+    <div class="footer-main-grid">
+      <div class="footer-brand-col">
+        <a href="./index.html" class="footer-logo-row" aria-label="Darpan Color Lab Home">
+          <span class="footer-logo-dot" aria-hidden="true"></span>
+          <span class="footer-logo-word">DARPAN COLOR LAB</span>
+          <span class="footer-logo-badge">Archival Studio</span>
+        </a>
+        <p class="footer-brand-tagline">Wet-chemical silver-halide photo lab &amp; custom framing.</p>
+        <address class="footer-lab-card">
+          <strong>Gopalganj Lab &amp; Workshop</strong>
+          Jangaliya More, Main Road, Gopalganj, Bihar 841428
+          <div class="footer-lab-meta">
+            <span>WhatsApp: <a href="https://wa.me/918106511911" target="_blank" rel="noopener" data-wa-link id="footerPhoneDisplay">+91 81065 11911</a> · <a href="mailto:care@darpancolorlab.in">care@darpancolorlab.in</a></span>
+            <span>Mon–Sat · 10 AM – 8 PM IST</span>
+          </div>
+        </address>
+        <div class="footer-cta-row">
+          <a href="https://wa.me/918106511911?text=Hi%20Darpan%20Color%20Lab!%20I%20need%20help%20choosing%20frames%20for%20my%20photos." target="_blank" rel="noopener" class="footer-btn-wa" data-wa-chat>💬 Lab WhatsApp</a>
+          <a href="./contact.html" class="footer-btn-outline">Contact &amp; Location →</a>
+        </div>
+      </div>
+
+      <nav class="footer-nav-col" aria-label="Company and archival craft">
+        <h2 class="footer-col-heading">Company &amp; Lab</h2>
+        <ul class="footer-link-list">
+          <li><a href="./about.html">About Darpan Lab</a></li>
+          <li><a href="./about.html#wet-chemical-craft">Wet-Chemical Process</a></li>
+          <li><a href="./about.html#materials-spec">Acrylic &amp; Moulding Specs</a></li>
+          <li><a href="./shipping.html#six-layer-armor">6-Layer Drop Armor</a></li>
+          <li><a href="./contact.html">Contact &amp; Lab Address</a></li>
+          <li><a href="./contact.html#bulk-gifting">Bulk &amp; Corporate Orders</a></li>
+        </ul>
+      </nav>
+
+      <nav class="footer-nav-col" aria-label="Policies and buyer protection">
+        <h2 class="footer-col-heading">Policies &amp; Trust</h2>
+        <ul class="footer-link-list">
+          <li><a href="./refund-policy.html">Refunds &amp; 24-Hr Replacement</a></li>
+          <li><a href="./shipping.html">Shipping &amp; Delivery Zones</a></li>
+          <li><a href="./privacy.html">Privacy &amp; 14-Day Photo Purge</a></li>
+          <li><a href="./terms.html">Terms of Service</a></li>
+          <li><a href="./contact.html#grievance-officer">Grievance Officer</a></li>
+        </ul>
+        <div class="footer-compliance-note">
+          <strong>🔒 Private Darkroom:</strong> Auto photo purge 14 days post-delivery.
+        </div>
+      </nav>
+    </div>
+
+    <div class="footer-bottom-bar">
+      <div class="footer-badges-row">
+        <div class="footer-badge-group">
+          <span class="footer-badge-label">Prepaid Checkout:</span>
+          <span class="trust-chip trust-chip--secure">🔒 256-Bit SSL</span>
+          <span class="trust-chip">UPI</span>
+          <span class="trust-chip">Google Pay</span>
+          <span class="trust-chip">PhonePe</span>
+          <span class="trust-chip">Paytm</span>
+          <span class="trust-chip">Visa / Mastercard</span>
+          <span class="trust-chip">RuPay</span>
+        </div>
+        <div class="footer-badge-group">
+          <span class="footer-badge-label">Couriers:</span>
+          <span class="trust-chip">Delhivery</span>
+          <span class="trust-chip">Blue Dart</span>
+          <span class="trust-chip">Xpressbees</span>
+          <span class="trust-chip">Speed Post</span>
+        </div>
+      </div>
+
+      <div class="footer-legal-row">
+        <p>© 2026–2027 Darpan Color Lab · Gopalganj, Bihar 841428 · GST Inclusive Pricing</p>
+        <div class="footer-legal-inline">
+          <a href="./about.html">About</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="./terms.html">Terms</a>
+          <a href="./refund-policy.html">Refunds</a>
+          <a href="./shipping.html">Shipping</a>
+          <a href="./contact.html">Contact</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- SCROLL-TRIGGERED FLOATING CONVERSION BAR -->
+<div class="floating-scroll-cta" id="floatingScrollCta" hidden>
+  <div class="floating-cta-inner">
+    <div class="floating-cta-meta">
+      <strong id="floatingConfigTitle">Set of 3 (8"×12") · Matte Black</strong>
+      <span id="floatingConfigPrice">₹1,299 · Free Delivery</span>
+    </div>
+    <div class="floating-cta-actions">
+      <button type="button" class="btn-float-customize" id="scrollBackToStudioBtn">Customize ↑</button>
+      <button type="button" class="btn-float-buy" id="floatingQuickOrderBtn">Order Now →</button>
+    </div>
+  </div>
+</div>
+
+<!-- DIRECT EXPRESS DELIVERY & RAZORPAY CHECKOUT SHEET -->
+<dialog id="checkoutDialog" class="modern-dialog express-checkout-dialog" closedby="any" aria-labelledby="checkoutDialogTitle">
+  <div class="dialog-shell">
+    <div class="dialog-top">
+      <h2 id="checkoutDialogTitle">Express Delivery &amp; Pay</h2>
+      <button type="button" class="close-x" data-close-dialog="checkoutDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-content express-checkout-body">
+      <div class="express-order-card" id="expressOrderCard"></div>
+
+      <div class="express-addons-row">
+        <label class="express-addon-pill">
+          <input type="checkbox" id="addonGiftWrap">
+          <span>🎁 Gift wrap (+₹99)</span>
+        </label>
+        <label class="express-addon-pill">
+          <input type="checkbox" id="addonExtraStrips">
+          <span>🧲 Extra 3M strips (+₹69)</span>
+        </label>
+      </div>
+
+      <div class="express-coupon-block" id="expressCouponBlock">
+        <button type="button" class="coupon-toggle-link" id="couponToggleBtn" aria-expanded="false" aria-controls="couponDrawerPane">
+          🏷️ Have a creator or referral code?
+        </button>
+
+        <div class="coupon-drawer-pane" id="couponDrawerPane" hidden>
+          <div class="coupon-drawer-head">
+            <label for="couponCodeInput" class="coupon-input-label">Creator or Promo Code</label>
+            <button type="button" class="coupon-cancel-btn" id="couponCloseDrawerBtn">Cancel</button>
+          </div>
+          <div class="coupon-input-row">
+            <input
+              type="text"
+              id="couponCodeInput"
+              name="coupon_code"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              enterkeyhint="done"
+              maxlength="24"
+              placeholder="e.g. PRIYA15 or WALL200"
+              aria-describedby="couponFeedbackMsg">
+            <button type="button" class="coupon-apply-btn" id="couponApplyBtn">Apply</button>
+          </div>
+          <p class="coupon-feedback" id="couponFeedbackMsg" role="status" aria-live="polite" hidden></p>
+        </div>
+
+        <div class="coupon-applied-bar" id="couponAppliedBar" hidden>
+          <span class="coupon-applied-text" id="couponAppliedText"></span>
+          <button type="button" class="coupon-remove-btn" id="couponRemoveBtn">Remove</button>
+        </div>
+      </div>
+
+      <form id="checkoutForm" novalidate>
+        <div class="field-grid-2">
+          <div class="field-group">
+            <label for="customerName">Full Name *</label>
+            <input type="text" id="customerName" name="name" autocomplete="name" required minlength="2" placeholder="Recipient name" aria-errormessage="name-error">
+            <div id="name-error" class="error-msg">Enter your full name.</div>
+          </div>
+          <div class="field-group">
+            <label for="customerPhone">WhatsApp Mobile *</label>
+            <input type="tel" id="customerPhone" name="phone" autocomplete="tel" inputmode="tel" pattern="(\+91[\-\s]?)?[0]?[6-9][0-9]{9}" required placeholder="10-digit mobile" aria-errormessage="phone-error">
+            <div id="phone-error" class="error-msg">Enter a valid 10-digit mobile.</div>
+          </div>
+        </div>
+
+        <div class="express-pin-row">
+          <div class="field-group">
+            <label for="customerPincode">PIN Code *</label>
+            <input type="text" id="customerPincode" name="postal-code" autocomplete="postal-code" inputmode="numeric" pattern="[1-8][0-9]{5}" maxlength="6" required placeholder="6-digit PIN" aria-errormessage="pin-error">
+            <div id="pin-error" class="error-msg">6-digit PIN required.</div>
+          </div>
+          <div class="field-group">
+            <label for="customerCity">City *</label>
+            <input type="text" id="customerCity" name="city" autocomplete="address-level2" required placeholder="Auto-filled" aria-errormessage="city-error">
+            <div id="city-error" class="error-msg">Enter city.</div>
+          </div>
+          <div class="field-group express-state-col">
+            <label for="customerState">State *</label>
+            <select id="customerState" name="state" autocomplete="address-level1" required>
+              <option value="Bihar">Bihar</option>
+              <option value="Uttar Pradesh">Uttar Pradesh</option>
+              <option value="Delhi">Delhi</option>
+              <option value="Jharkhand">Jharkhand</option>
+              <option value="West Bengal">West Bengal</option>
+              <option value="Madhya Pradesh">Madhya Pradesh</option>
+              <option value="Rajasthan">Rajasthan</option>
+              <option value="Maharashtra">Maharashtra</option>
+              <option value="Karnataka">Karnataka</option>
+              <option value="Haryana">Haryana</option>
+              <option value="Punjab">Punjab</option>
+              <option value="Gujarat">Gujarat</option>
+              <option value="Tamil Nadu">Tamil Nadu</option>
+              <option value="Telangana">Telangana</option>
+              <option value="Odisha">Odisha</option>
+              <option value="Assam">Assam</option>
+              <option value="Chhattisgarh">Chhattisgarh</option>
+              <option value="Uttarakhand">Uttarakhand</option>
+              <option value="Other State">Other State</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="eta-banner" id="pincodeServiceStatus" hidden></div>
+
+        <div class="field-group">
+          <label for="customerAddress">Delivery Address *</label>
+          <textarea id="customerAddress" name="address" autocomplete="street-address" rows="2" required minlength="8" placeholder="House / Flat No., Street, Area &amp; Landmark" aria-errormessage="address-error"></textarea>
+          <div id="address-error" class="error-msg">Enter street address and landmark.</div>
+        </div>
+
+        <button type="submit" class="btn-submit-order" id="submitOrderBtn">
+          Pay ₹1,299 via Razorpay →
+        </button>
+        <p class="express-pay-micro">
+          🔒 Razorpay · UPI · GPay · PhonePe · Cards · Free WhatsApp Frame Proof
+        </p>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<!-- RAZORPAY UPI / CARD PAYMENT SHEET (Used when local preview runs without live key) -->
+<dialog id="paymentGatewayDialog" class="modern-dialog" closedby="any" aria-labelledby="pgDialogTitle" style="max-width:400px;">
+  <div class="dialog-shell">
+    <div class="dialog-top">
+      <h2 id="pgDialogTitle">🔒 Razorpay · UPI / Card</h2>
+      <button type="button" class="close-x" data-close-dialog="paymentGatewayDialog" aria-label="Cancel">✕</button>
+    </div>
+    <div class="dialog-content" style="text-align:center;">
+      <div class="pg-amount-card">
+        <small id="pgOrderSubtitle">Darpan Color Lab</small>
+        <strong id="pgAmountDisplay">₹1,299</strong>
+        <span id="pgModeNote">UPI · GPay · PhonePe · Cards</span>
+      </div>
+      <div class="field-group" style="text-align:left;">
+        <label for="upiVpaInput">UPI App / VPA</label>
+        <input type="text" id="upiVpaInput" value="customer@okicici" placeholder="yourname@upi">
+      </div>
+      <button type="button" class="btn-submit-order" id="confirmPaymentSuccessBtn" style="background:#15803d;">
+        ✓ Pay Now
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<!-- POST-ORDER WHATSAPP HANDOFF CONFIRMATION DIALOG (Crucial for "Send on WhatsApp Later" orders!) -->
+<dialog id="orderSuccessDialog" class="modern-dialog" closedby="any" aria-labelledby="orderSuccessTitle" style="max-width:460px;">
+  <div class="dialog-shell">
+    <div class="dialog-top">
+      <h2 id="orderSuccessTitle">🎉 Order Confirmed!</h2>
+      <button type="button" class="close-x" data-close-dialog="orderSuccessDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-content" style="text-align:center;">
+      <div class="success-summary-box" id="orderSuccessDetails"></div>
+      <a href="#" target="_blank" rel="noopener" class="btn-wa-handoff" id="postOrderWhatsAppLink">
+        💬 Open WhatsApp to Send Photos / Get Proof →
+      </a>
+    </div>
+  </div>
+</dialog>
+
+
+<div id="toastContainer" class="toast-stack" aria-live="polite"></div>
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+<script src="./app.js" defer></script>
+</body>
+</html>

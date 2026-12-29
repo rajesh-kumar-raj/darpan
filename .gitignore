@@ -2,5 +2,10 @@
 .vercel/
 uploads/
 orders.json
+.env
+.env.local
+.env.*.local
+*.xlsx
+Darpan_Business_Case_and_Partner_MoU.md
 
 package.json
