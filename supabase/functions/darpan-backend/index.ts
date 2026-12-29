@@ -6,14 +6,10 @@ const MAX_UPLOAD_BYTES = 47185920; // 45 MiB
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const CHECKLIST_STEPS = [
-  { key: "lab_photo_ok", label: "Verify Photo & 300-DPI", station: "LAB", owner: "Tinku (Lab)" },
-  { key: "lab_printed", label: "Silver-Halide Lab Print", station: "LAB", owner: "Tinku (Lab)" },
-  { key: "lab_framed", label: "Assemble Frame & 2mm Acrylic", station: "LAB", owner: "Tinku (Lab)" },
-  { key: "lab_proof_ok", label: "Approve WhatsApp Frame Proof", station: "LAB", owner: "Tinku (Lab)" },
-  { key: "pack_armored", label: "Pack 6-Layer Drop Armor", station: "DISPATCH", owner: "Golden (Dispatch)" },
-  { key: "pack_weighed_labeled", label: "Weigh Parcel & Stick DRP Slip", station: "DISPATCH", owner: "Golden (Dispatch)" },
-  { key: "pack_awb_bound", label: "Book Courier & Bind AWB", station: "DISPATCH", owner: "Golden (Dispatch)" },
-  { key: "pack_dispatched", label: "Hand to Courier & Send Tracking", station: "DISPATCH", owner: "Golden (Dispatch)" },
+  { key: "lab_framed", label: "Printed & Framed", station: "LAB", owner: "Tinku · Lab" },
+  { key: "lab_proof_ok", label: "Proof OK", station: "LAB", owner: "Tinku · Lab" },
+  { key: "pack_armored", label: "6-Layer Packed", station: "DISPATCH", owner: "Golden · Pack" },
+  { key: "pack_dispatched", label: "AWB & Shipped", station: "DISPATCH", owner: "Golden · Pack" },
 ] as const;
 
 type StepKey = typeof CHECKLIST_STEPS[number]["key"];
@@ -147,16 +143,11 @@ function deriveStages(
     return { erpStage: "IN_TRANSIT", fulfillmentStatus: "SHIPPED" };
   }
   const allLabDone =
-    Boolean(checklist.lab_photo_ok?.done) &&
-    Boolean(checklist.lab_printed?.done) &&
     Boolean(checklist.lab_framed?.done) &&
     Boolean(checklist.lab_proof_ok?.done);
 
   if (allLabDone) {
-    const anyPackStarted =
-      Boolean(checklist.pack_armored?.done) ||
-      Boolean(checklist.pack_weighed_labeled?.done) ||
-      Boolean(checklist.pack_awb_bound?.done);
+    const anyPackStarted = Boolean(checklist.pack_armored?.done);
     return {
       erpStage: anyPackStarted ? "PACKED_READY" : "READY_TO_PACK",
       fulfillmentStatus: "APPROVED",
@@ -166,19 +157,16 @@ function deriveStages(
   if (checklist.lab_framed?.done) {
     return { erpStage: "PROOF_PENDING", fulfillmentStatus: "PROOF_SENT" };
   }
-  if (checklist.lab_photo_ok?.done || checklist.lab_printed?.done) {
-    return { erpStage: "IN_LAB", fulfillmentStatus: "PRINTED" };
-  }
   return { erpStage: "NEW_ORDER", fulfillmentStatus: "NEW" };
 }
 
 function computeNextStepInfo(r: Record<string, unknown>, checklist: ChecklistMap) {
   const stage = String(r.erp_stage || "NEW_ORDER");
   if (stage === "CANCELLED") {
-    return { key: "cancelled", label: "Order Cancelled", station: "CLOSED", owner: "None", requiresAwb: false };
+    return { key: "cancelled", label: "Cancelled", station: "CLOSED", owner: "None", requiresAwb: false };
   }
   if (stage === "ISSUE_HOLD") {
-    return { key: "resolve_issue", label: "Resolve Flagged Issue", station: "ISSUES", owner: "Rajesh / Ops", requiresAwb: false };
+    return { key: "resolve_issue", label: "Resolve Hold", station: "ISSUES", owner: "Rajesh / Ops", requiresAwb: false };
   }
   for (const step of CHECKLIST_STEPS) {
     if (!checklist[step.key]?.done) {
@@ -187,17 +175,17 @@ function computeNextStepInfo(r: Record<string, unknown>, checklist: ChecklistMap
         label: step.label,
         station: step.station,
         owner: step.owner,
-        requiresAwb: step.key === "pack_awb_bound" || step.key === "pack_dispatched",
+        requiresAwb: step.key === "pack_dispatched",
       };
     }
   }
   if (!r.delivered_at) {
-    return { key: "mark_delivered", label: "Confirm Customer Delivery", station: "TRANSIT", owner: "Golden (Dispatch)", requiresAwb: false };
+    return { key: "mark_delivered", label: "Mark Delivered", station: "TRANSIT", owner: "Golden · Pack", requiresAwb: false };
   }
   if (!r.wall_nudge_sent_at) {
-    return { key: "wall_nudge", label: "Send Wall-Shot Cashback Nudge", station: "DELIVERED", owner: "Rajesh (CMO)", requiresAwb: false };
+    return { key: "wall_nudge", label: "₹100 Wall Nudge", station: "DELIVERED", owner: "Rajesh", requiresAwb: false };
   }
-  return { key: "completed", label: "Completed", station: "DELIVERED", owner: "Done", requiresAwb: false };
+  return { key: "completed", label: "Done", station: "DELIVERED", owner: "Done", requiresAwb: false };
 }
 
 function formatOrderRow(r: Record<string, unknown>, signedMap: Map<string, string>) {
@@ -241,8 +229,8 @@ function formatOrderRow(r: Record<string, unknown>, signedMap: Map<string, strin
   });
 
   const checklist = ((r.checklist && typeof r.checklist === "object") ? r.checklist : {}) as ChecklistMap;
-  const labDoneCount = CHECKLIST_STEPS.slice(0, 4).filter((s) => checklist[s.key]?.done).length;
-  const packDoneCount = CHECKLIST_STEPS.slice(4, 8).filter((s) => checklist[s.key]?.done).length;
+  const labDoneCount = CHECKLIST_STEPS.slice(0, 2).filter((s) => checklist[s.key]?.done).length;
+  const packDoneCount = CHECKLIST_STEPS.slice(2, 4).filter((s) => checklist[s.key]?.done).length;
   const nextStep = computeNextStepInfo(r, checklist);
 
   const proofPath = typeof r.proof_photo_path === "string" ? r.proof_photo_path : "";
@@ -410,7 +398,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({
       ok: true,
       service: "darpan-backend",
-      version: 5,
+      version: 6,
       region: Deno.env.get("SB_REGION") || "ap-south-1",
       bucket: BUCKET_ID,
       ordersCount: count ?? 0,
@@ -863,7 +851,7 @@ Deno.serve(async (req: Request) => {
       const ri = patch.resolveIssue as Record<string, unknown>;
       const mode = String(ri.mode || "resume");
       if (mode === "reprint_replacement") {
-        for (const step of CHECKLIST_STEPS.slice(1)) {
+        for (const step of CHECKLIST_STEPS) {
           delete checklist[step.key];
         }
         awbNumber = "";
@@ -872,7 +860,7 @@ Deno.serve(async (req: Request) => {
         packedAt = null;
         shippedAt = null;
         deliveredAt = null;
-        currentErpStage = "IN_LAB";
+        currentErpStage = "NEW_ORDER";
         addLog("Triggered 24-Hr Free Replacement -> Reset queue to Tinku (Lab)");
       } else {
         currentErpStage = "NEW_ORDER";
@@ -903,10 +891,10 @@ Deno.serve(async (req: Request) => {
             return `Dependency locked: Complete "${prev.label}" first.`;
           }
         }
-        if ((stepDef.key === "pack_awb_bound" || stepDef.key === "pack_dispatched") && awbNumber.length < 3) {
-          return "Enter Courier Partner and AWB / Tracking Number before completing this step.";
+        if (stepDef.key === "pack_dispatched" && awbNumber.length < 3) {
+          return "Enter AWB number before marking Shipped.";
         }
-        if ((stepDef.key === "pack_awb_bound" || stepDef.key === "pack_dispatched") && !courierPartner) {
+        if (stepDef.key === "pack_dispatched" && !courierPartner) {
           courierPartner = String(existing.recommended_courier || "Delhivery");
           trackingUrl = buildTrackingUrl(courierPartner, awbNumber, trackingUrl);
         }
@@ -964,10 +952,10 @@ Deno.serve(async (req: Request) => {
       addLog("Sent WhatsApp living-room wall-shot reward nudge");
     }
 
-    const allLabDone = CHECKLIST_STEPS.slice(0, 4).every((s) => checklist[s.key]?.done);
+    const allLabDone = CHECKLIST_STEPS.slice(0, 2).every((s) => checklist[s.key]?.done);
     labCompletedAt = allLabDone ? (labCompletedAt || nowIso) : null;
 
-    const anyPackDone = CHECKLIST_STEPS.slice(4, 7).some((s) => checklist[s.key]?.done);
+    const anyPackDone = Boolean(checklist.pack_armored?.done);
     packedAt = anyPackDone ? (packedAt || nowIso) : null;
 
     const isDispatched = Boolean(checklist.pack_dispatched?.done);

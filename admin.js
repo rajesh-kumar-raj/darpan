@@ -1,45 +1,43 @@
 (() => {
+  // Conditional Popover polyfill for older browsers
+  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
+  }
+
   const SESSION_PIN_KEY = 'darpan_erp_pin_v1';
   const OPERATOR_KEY = 'darpan_erp_operator_v1';
   const AUTO_SYNC_MS = 30000;
 
   const STAGE_META = {
-    NEW_ORDER: { label: '● Lab Queue', group: 'LAB' },
-    IN_LAB: { label: '◐ In Framing', group: 'LAB' },
-    PROOF_PENDING: { label: '◔ Proof Pending', group: 'LAB' },
-    READY_TO_PACK: { label: '◆ Ready to Pack', group: 'DISPATCH' },
-    PACKED_READY: { label: '▣ Packed · Need AWB', group: 'DISPATCH' },
-    IN_TRANSIT: { label: '➤ In Transit', group: 'TRANSIT' },
-    DELIVERED: { label: '✓ Delivered', group: 'DELIVERED' },
-    ISSUE_HOLD: { label: '⚠ Issue Hold', group: 'ISSUES' },
+    NEW_ORDER: { label: '● Lab', group: 'LAB' },
+    IN_LAB: { label: '◐ Lab', group: 'LAB' },
+    PROOF_PENDING: { label: '◔ Proof', group: 'LAB' },
+    READY_TO_PACK: { label: '◆ Pack', group: 'DISPATCH' },
+    PACKED_READY: { label: '▣ Need AWB', group: 'DISPATCH' },
+    IN_TRANSIT: { label: '➤ Transit', group: 'TRANSIT' },
+    DELIVERED: { label: '✓ Done', group: 'DELIVERED' },
+    ISSUE_HOLD: { label: '⚠ Hold', group: 'ISSUES' },
     CANCELLED: { label: '✕ Cancelled', group: 'ISSUES' }
   };
 
+  // Streamlined 4-Gate Operational Checklist (2 Tinku + 2 Golden)
   const LAB_STEPS = [
-    { key: 'lab_photo_ok', label: '1. Photo & 300-DPI Verified' },
-    { key: 'lab_printed', label: '2. Silver-Halide Lab Printed' },
-    { key: 'lab_framed', label: '3. Frame + 2mm Acrylic Assembled' },
-    { key: 'lab_proof_ok', label: '4. WhatsApp Frame Proof Approved' }
+    { key: 'lab_framed', label: '1. Printed & Framed' },
+    { key: 'lab_proof_ok', label: '2. Proof OK' }
   ];
 
   const PACK_STEPS = [
-    { key: 'pack_armored', label: '5. 6-Layer Drop Armor Packed' },
-    { key: 'pack_weighed_labeled', label: '6. Scale Weighed & DRP Box Slip Affixed' },
-    { key: 'pack_awb_bound', label: '7. Courier Booked & AWB Assigned' },
-    { key: 'pack_dispatched', label: '8. Handed to Courier & Tracking Sent' }
+    { key: 'pack_armored', label: '3. 6-Layer Packed' },
+    { key: 'pack_dispatched', label: '4. AWB & Shipped' }
   ];
 
   const ALL_STEP_KEYS = [...LAB_STEPS, ...PACK_STEPS].map((s) => s.key);
 
   const SHORT_BTN_LABELS = {
-    lab_photo_ok: '✓ Photo OK',
-    lab_printed: '✓ Printed',
     lab_framed: '✓ Framed',
     lab_proof_ok: '✓ Proof OK',
-    pack_armored: '✓ 6-Layer Packed',
-    pack_weighed_labeled: '✓ Weighed',
-    pack_awb_bound: 'Bind AWB →',
-    pack_dispatched: 'Dispatch →',
+    pack_armored: '✓ Packed',
+    pack_dispatched: 'Ship →',
     mark_delivered: '✓ Delivered',
     wall_nudge: '💬 Wall Nudge',
     resolve_issue: 'Resolve →'
@@ -48,8 +46,8 @@
   const ISSUE_LABELS = {
     TRANSIT_BREAKAGE_P3: 'Transit Breakage (Golden)',
     LAB_DEFECT_P2: 'Lab Defect (Tinku)',
-    COURIER_NDR_DELAY: 'Courier NDR / Delay',
-    PHOTO_HOLD: 'Customer Photo Hold'
+    COURIER_NDR_DELAY: 'Courier NDR',
+    PHOTO_HOLD: 'Photo Hold'
   };
 
   const FILTER_CSS_MAP = {
@@ -59,8 +57,8 @@
   };
 
   const FILTER_NAME_MAP = {
-    bw: '◐ B&W Print',
-    vintage: '◑ Vintage Sepia'
+    bw: '◐ B&W',
+    vintage: '◑ Sepia'
   };
 
   function normalizeOperatorName(raw) {
@@ -71,7 +69,7 @@
   }
 
   let currentPin = '';
-  let currentRole = 'ADMIN'; // 'ADMIN' | 'LAB' | 'DISPATCH'
+  let currentRole = 'ADMIN';
   let currentOperator = normalizeOperatorName(localStorage.getItem(OPERATOR_KEY));
   let studioWhatsApp = '918106511911';
   let studioGstin = '';
@@ -98,7 +96,16 @@
     el.className = `erp-toast${isError ? ' is-error' : ''}`;
     el.textContent = msg;
     region.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    setTimeout(() => el.remove(), 2800);
+  }
+
+  function closeToolsPopover() {
+    const pop = $('toolsMenuPopover');
+    if (pop && typeof pop.hidePopover === 'function') {
+      try {
+        pop.hidePopover();
+      } catch (_) {}
+    }
   }
 
   function formatShortTime(iso) {
@@ -116,33 +123,32 @@
     }
   }
 
-  // P1 #7: Live 48-Hr Dispatch SLA & In-Transit NDR Watch Calculator
   function computeSlaStatus(o) {
     if (o.erpStage === 'DELIVERED') {
-      return { text: 'Delivered', cls: 'sla-ok', isBreach: false };
+      return { text: 'Done', cls: 'sla-ok', isBreach: false };
     }
     if (o.erpStage === 'CANCELLED') {
-      return { text: 'Cancelled', cls: '', isBreach: false };
+      return { text: 'Void', cls: '', isBreach: false };
     }
     const now = Date.now();
     if (o.erpStage === 'IN_TRANSIT') {
       const shipMs = o.shippedAt ? new Date(o.shippedAt).getTime() : new Date(o.createdAtIso || now).getTime();
       const days = Math.max(0, Math.floor((now - shipMs) / 86400000));
       if (days >= 5) {
-        return { text: `Transit ${days}d · ⚠ Check NDR`, cls: 'sla-warn', isBreach: true };
+        return { text: `${days}d · ⚠ NDR`, cls: 'sla-warn', isBreach: true };
       }
-      return { text: `Transit ${days}d`, cls: 'sla-ok', isBreach: false };
+      return { text: `${days}d road`, cls: 'sla-ok', isBreach: false };
     }
 
     const createdMs = o.createdAtIso ? new Date(o.createdAtIso).getTime() : now;
     const hours = Math.max(0, Math.floor((now - createdMs) / 3600000));
     if (hours >= 48) {
-      return { text: `${hours}h · ⚠ >48h SLA`, cls: 'sla-breach', isBreach: true };
+      return { text: `${hours}h · ⚠ SLA`, cls: 'sla-breach', isBreach: true };
     }
     if (hours >= 24) {
-      return { text: `${hours}h · Ship Today`, cls: 'sla-warn', isBreach: false };
+      return { text: `${hours}h · Ship`, cls: 'sla-warn', isBreach: false };
     }
-    return { text: `${hours}h · On Track`, cls: 'sla-ok', isBreach: false };
+    return { text: `${hours}h`, cls: 'sla-ok', isBreach: false };
   }
 
   function initDialogLightDismissFallback() {
@@ -197,16 +203,21 @@
     });
 
     let nextStep = o.nextStep;
-    if (!nextStep) {
+    const validKeys = new Set([...ALL_STEP_KEYS, 'mark_delivered', 'wall_nudge', 'resolve_issue', 'completed', 'cancelled']);
+    if (!nextStep || !validKeys.has(nextStep.key)) {
       const firstUnchecked = [...LAB_STEPS, ...PACK_STEPS].find((s) => !checklist[s.key]?.done);
       nextStep = firstUnchecked
         ? {
             key: firstUnchecked.key,
-            label: firstUnchecked.label,
-            owner: LAB_STEPS.some((l) => l.key === firstUnchecked.key) ? 'Tinku (Lab)' : 'Golden (Dispatch)',
-            requiresAwb: firstUnchecked.key === 'pack_awb_bound' || firstUnchecked.key === 'pack_dispatched'
+            label: firstUnchecked.label.replace(/^\d+\.\s*/, ''),
+            owner: LAB_STEPS.some((l) => l.key === firstUnchecked.key) ? 'Tinku · Lab' : 'Golden · Pack',
+            requiresAwb: firstUnchecked.key === 'pack_dispatched'
           }
-        : { key: 'completed', label: 'Completed', owner: 'Done', requiresAwb: false };
+        : !o.deliveredAt
+          ? { key: 'mark_delivered', label: 'Mark Delivered', owner: 'Golden · Pack', requiresAwb: false }
+          : !o.wallNudgeSentAt
+            ? { key: 'wall_nudge', label: '₹100 Wall Nudge', owner: 'Rajesh', requiresAwb: false }
+            : { key: 'completed', label: 'Done', owner: 'Done', requiresAwb: false };
     }
     return {
       ...o,
@@ -229,16 +240,16 @@
     let text = '';
 
     if (kind === 'request_photo') {
-      text = `Hi ${name}! Darpan Color Lab here for Order ${order.orderId} (${order.itemsSummary}). Please reply with your ${missingCount} original photo(s) as Document/HD so Tinku can start silver-halide printing.`;
+      text = `Hi ${name}! Darpan Color Lab here for Order ${order.orderId} (${order.itemsSummary}). Please send your ${missingCount} photo(s) as Document/HD so Tinku can print and frame it.`;
     } else if (kind === 'send_proof') {
-      text = `Hi ${name}! Your framed order ${order.orderId} (${order.itemsSummary}) is ready at Darpan Color Lab. Sharing your finished frame proof here. Reply OK to clear it for 6-layer armored dispatch!`;
+      text = `Hi ${name}! Your framed order ${order.orderId} (${order.itemsSummary}) is ready at Darpan Color Lab. Sharing your finished frame photo here. Reply OK to dispatch!`;
     } else if (kind === 'send_tracking') {
       const courier = order.courierPartner || order.recommendedCourier || 'Courier';
       const awb = order.awbNumber ? ` (AWB: ${order.awbNumber})` : '';
-      const track = order.trackingUrl ? ` Track here: ${order.trackingUrl}` : '';
-      text = `Hi ${name}! Your Darpan Color Lab order ${order.orderId} is packed in 6-layer drop armor and shipped via ${courier}${awb}.${track}`;
+      const track = order.trackingUrl ? ` Track: ${order.trackingUrl}` : '';
+      text = `Hi ${name}! Your Darpan Color Lab order ${order.orderId} is packed in 6-layer armor and shipped via ${courier}${awb}.${track}`;
     } else if (kind === 'wall_nudge') {
-      text = `Hi ${name}! Hope your Darpan frames (${order.orderId}) look great on your wall. Reply with a quick wall photo to claim your Rs.100 showcase reward!`;
+      text = `Hi ${name}! Hope your Darpan frames (${order.orderId}) look great on your wall. Reply with a quick wall photo for your Rs.100 reward!`;
     } else {
       text = `Hi ${name}! Updating you on your Darpan Color Lab Order ${order.orderId}.`;
     }
@@ -252,17 +263,20 @@
     const opWrap = $('adminOperatorWrap');
     const leadsTab = $('leadsFilterTab');
     const purgeBtn = $('purgePhotosBtn');
+    const revWrap = $('pulseRevenueWrap');
 
     if (isAdmin) {
       lockBadge.hidden = true;
       opWrap.hidden = false;
       leadsTab.hidden = false;
+      if (revWrap) revWrap.hidden = false;
       if (purgeBtn) purgeBtn.hidden = false;
     } else {
       lockBadge.hidden = false;
-      lockBadge.textContent = currentRole === 'LAB' ? 'Tinku · Lab PIN' : 'Golden · Delivery PIN';
+      lockBadge.textContent = currentRole === 'LAB' ? 'Tinku · Lab' : 'Golden · Pack';
       opWrap.hidden = true;
       leadsTab.hidden = true;
+      if (revWrap) revWrap.hidden = true;
       if (purgeBtn) purgeBtn.hidden = true;
     }
   }
@@ -309,12 +323,13 @@
       orders = (data.orders || []).map(normalizeClientOrder);
       leads = data.leads || [];
 
+      const isSupa = data.storage === 'supabase';
       const storageEl = $('kpiStorageStatus');
       if (storageEl) {
-        const isSupa = data.storage === 'supabase';
-        storageEl.textContent = isSupa ? 'Supabase Mumbai' : 'Local Fallback';
+        storageEl.textContent = isSupa ? 'Mumbai' : 'Local';
         storageEl.classList.toggle('is-warn', !isSupa);
       }
+      $('liveDotStatus')?.classList.toggle('is-warn', !isSupa);
 
       $('adminLoginBox').hidden = true;
       $('adminDashboard').hidden = false;
@@ -331,7 +346,6 @@
         renderAll();
       }
 
-      // Refresh open drawer only if user is not actively typing in a drawer input
       const activeTag = document.activeElement?.tagName || '';
       const typingInDrawer = $('orderDrawer')?.open && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
       if (activeDrawerOrderId && $('orderDrawer')?.open && !typingInDrawer) {
@@ -339,13 +353,13 @@
         if (fresh) renderDrawer(fresh);
       }
 
-      if (!silent) showToast(`Unlocked as ${data.operator || currentOperator}`);
+      if (!silent) showToast(`Unlocked: ${data.operator || currentOperator}`);
       return true;
     } catch (err) {
       if (!silent) {
         const errEl = $('adminAuthError');
         if (errEl) {
-          errEl.textContent = err.message || 'Invalid PIN. Check and retry.';
+          errEl.textContent = err.message || 'Invalid PIN.';
           errEl.hidden = false;
         }
         $('adminPinInput')?.setAttribute('aria-invalid', 'true');
@@ -381,18 +395,15 @@
       if (successToast) showToast(successToast);
       return updated;
     } catch (err) {
-      showToast(err.message || 'Could not update order', true);
+      showToast(err.message || 'Update failed', true);
       return null;
     }
   }
 
   function setFilter(nextFilter) {
     activeFilter = nextFilter;
-    document.querySelectorAll('[data-stage-filter]').forEach((card) => {
-      card.classList.toggle('is-active', card.getAttribute('data-stage-filter') === nextFilter);
-    });
-    document.querySelectorAll('[data-tab-filter]').forEach((tab) => {
-      tab.classList.toggle('is-active', tab.getAttribute('data-tab-filter') === nextFilter);
+    document.querySelectorAll('[data-stage-filter]').forEach((tab) => {
+      tab.classList.toggle('is-active', tab.getAttribute('data-stage-filter') === nextFilter);
     });
     renderAll();
   }
@@ -438,56 +449,44 @@
     ).length;
 
     const gross = activeOrders.reduce((s, o) => s + Number(o.grandTotal || 0), 0);
-    const collected = activeOrders.reduce((s, o) => s + Number(o.payNow || 0), 0);
     const breakageCount = orders.filter((o) => o.issueType === 'TRANSIT_BREAKAGE_P3').length;
     const shippedTotal = transitCount + delivCount + breakageCount;
-    const dmgPct = shippedTotal > 0 ? ((breakageCount / shippedTotal) * 100).toFixed(1) : '0.0';
-    const isAdmin = currentRole === 'ADMIN';
+    const dmgPct = shippedTotal > 0 ? ((breakageCount / shippedTotal) * 100).toFixed(0) : '0';
 
-    $('kpiTotalOrders').textContent = `${activeOrders.length} / 50`;
-    $('kpiTotalRevenue').textContent = isAdmin ? `₹${gross.toLocaleString('en-IN')}` : 'Prepaid';
-    $('kpiPilotBar').style.inlineSize = `${Math.min(100, (activeOrders.length / 50) * 100)}%`;
+    $('kpiTotalOrders').textContent = `${activeOrders.length}/50`;
+    $('kpiTotalRevenue').textContent = `₹${gross.toLocaleString('en-IN')}`;
+    $('kpiDamageRate').textContent = `${dmgPct}% Dmg`;
 
+    $('tabCountAll').textContent = String(orders.length);
     $('kpiLabCount').textContent = String(labCount);
     $('kpiDispatchCount').textContent = String(dispCount);
     $('kpiTransitCount').textContent = String(transitCount);
     $('kpiDeliveredCount').textContent = String(delivCount);
-    $('kpiCollectedNow').textContent = isAdmin ? `₹${collected.toLocaleString('en-IN')} Paid` : `${delivCount} Closed`;
-    $('kpiDamageRate').textContent = `${dmgPct}% Breakage`;
-
     $('kpiIssuesCount').textContent = String(issuesOrSlaCount);
-    $('kpiIssuesSub').textContent = issuesOrSlaCount > 0 ? 'Hold / >48h SLA' : 'All Clear';
     $('kpiIssuesCard')?.classList.toggle('has-alert', issuesOrSlaCount > 0);
-
-    $('tabCountAll').textContent = String(orders.length);
-    $('tabCountLab').textContent = String(labCount);
-    $('tabCountDispatch').textContent = String(dispCount);
-    $('tabCountTransit').textContent = String(transitCount);
-    $('tabCountDelivered').textContent = String(delivCount);
-    $('tabCountIssues').textContent = String(issuesOrSlaCount);
     $('tabCountLeads').textContent = String(leads.length);
   }
 
   function renderSpecBadges(o) {
     const badges = [];
-    if (o.giftWrap) badges.push(`<span class="spec-tag is-addon">🎁 Gift Wrap</span>`);
-    if (o.extraStrips) badges.push(`<span class="spec-tag is-addon">🧲 +8 3M Strips</span>`);
+    if (o.giftWrap) badges.push(`<span class="spec-tag is-addon">🎁 Gift</span>`);
+    if (o.extraStrips) badges.push(`<span class="spec-tag is-addon">🧲 +3M</span>`);
 
     for (const it of o.items || []) {
       if (it.requiresGorakhpurLab) {
-        badges.push(`<span class="spec-tag is-gorakhpur">🏭 Gorakhpur 12×18+</span>`);
+        badges.push(`<span class="spec-tag is-gorakhpur">🏭 Gorakhpur</span>`);
       }
       if (it.freePhotoRepair) {
-        badges.push(`<span class="spec-tag is-repair">✨ Photo Repair</span>`);
+        badges.push(`<span class="spec-tag is-repair">✨ Repair</span>`);
       }
       if (it.orientation) {
-        badges.push(`<span class="spec-tag">${it.orientation === 'landscape' ? '↔ Landscape' : '↕ Portrait'}</span>`);
+        badges.push(`<span class="spec-tag">${it.orientation === 'landscape' ? '↔ Land' : '↕ Port'}</span>`);
       }
       if (it.colorFilter && it.colorFilter !== 'none' && FILTER_NAME_MAP[it.colorFilter]) {
         badges.push(`<span class="spec-tag is-repair">${escapeHtml(FILTER_NAME_MAP[it.colorFilter])}</span>`);
       }
       if (it.paperFinish && !String(it.paperFinish).includes('Matte')) {
-        badges.push(`<span class="spec-tag">${escapeHtml(it.paperFinish)}</span>`);
+        badges.push(`<span class="spec-tag">Gloss</span>`);
       }
     }
     return badges.length ? `<div class="badge-row">${badges.join('')}</div>` : '';
@@ -495,37 +494,39 @@
 
   function renderPhotoChips(o) {
     if (o.printsPurgedAt) {
-      return `<span class="photo-chip is-muted">🔒 Purged 14d</span>`;
+      return `<div class="photo-chip-wrap"><span class="photo-chip is-muted">🔒 Purged</span></div>`;
     }
     const allPhotos = (o.items || []).flatMap((it) => it.uploadedPhotos || []).filter((p) => p && p.url);
     const expected = o.expectedPhotoCount || 1;
     const missing = Math.max(0, expected - allPhotos.length);
     const chips = allPhotos.map(
       (p, idx) =>
-        `<a href="${escapeHtml(p.url)}" download="${escapeHtml(p.name || `${o.orderId}-${idx + 1}.jpg`)}" target="_blank" rel="noopener" class="photo-chip">⬇ Photo #${p.slotNumber || idx + 1}</a>`
+        `<a href="${escapeHtml(p.url)}" download="${escapeHtml(p.name || `${o.orderId}-${idx + 1}.jpg`)}" target="_blank" rel="noopener" class="photo-chip">⬇ #${p.slotNumber || idx + 1}</a>`
     );
 
     if (missing > 0) {
-      const label = allPhotos.length === 0 ? `💬 Ask ${expected} Photo${expected > 1 ? 's' : ''}` : `⚠ ${missing}/${expected} Pending · 💬 Ask`;
+      const label = allPhotos.length === 0 ? `💬 Ask ${expected}` : `⚠ ${missing}/${expected} · 💬 Ask`;
       chips.push(
         `<a href="${buildCustomerWaUrl(o, 'request_photo')}" target="_blank" rel="noopener" class="photo-chip ${allPhotos.length === 0 ? '' : 'is-missing'}">${label}</a>`
       );
     }
     if (o.proofPhotoUrl) {
-      chips.push(`<a href="${escapeHtml(o.proofPhotoUrl)}" target="_blank" rel="noopener" class="photo-chip is-proof">✓ QC Proof</a>`);
+      chips.push(`<a href="${escapeHtml(o.proofPhotoUrl)}" target="_blank" rel="noopener" class="photo-chip is-proof">✓ QC</a>`);
     }
-    return chips.join('');
+    return `<div class="photo-chip-wrap">${chips.join('')}</div>`;
   }
 
   function renderProgressSegments(o) {
     const dots = ALL_STEP_KEYS.map((key, idx) => {
       const done = Boolean(o.checklist?.[key]?.done);
-      const cls = done ? (idx < 4 ? 'seg-dot done-lab' : 'seg-dot done-pack') : 'seg-dot';
+      const cls = done ? (idx < 2 ? 'seg-dot done-lab' : 'seg-dot done-pack') : 'seg-dot';
       return `<span class="${cls}"></span>`;
     }).join('');
     return `
-      <div class="seg-meter" aria-hidden="true">${dots}</div>
-      <span class="row-sub">Lab ${o.labDoneCount}/4 · Pack ${o.packDoneCount}/4</span>
+      <div>
+        <div class="seg-meter" aria-hidden="true">${dots}</div>
+        <span class="row-sub">Lab ${o.labDoneCount}/2 · Pack ${o.packDoneCount}/2</span>
+      </div>
     `;
   }
 
@@ -545,8 +546,8 @@
     if (!filteredLeads.length) {
       leadsTable.hidden = true;
       emptyEl.hidden = false;
-      $('emptyQueueTitle').textContent = 'No abandoned checkouts right now';
-      $('emptyQueueHint').textContent = 'Visitors who fill Name & WhatsApp before Razorpay drop-off appear here automatically.';
+      $('emptyQueueTitle').textContent = 'No abandoned checkouts';
+      $('emptyQueueHint').textContent = 'Pre-payment drop-offs appear here.';
       return;
     }
 
@@ -555,12 +556,15 @@
 
     tbody.innerHTML = filteredLeads
       .map((l) => {
-        const msg = `Hi ${l.name}! Rajesh from Darpan Color Lab here. Saw you were customizing ${l.itemsSummary} (Rs.${Number(l.amount || 0).toLocaleString('en-IN')}). Need help with photo upload or sizing? Reply here and we can process it directly!`;
+        const msg = `Hi ${l.name}! Rajesh from Darpan Color Lab here. Saw your ${l.itemsSummary} draft (Rs.${Number(l.amount || 0).toLocaleString('en-IN')}). Need help uploading photos? Reply here!`;
         const waUrl = `https://wa.me/91${escapeHtml(l.phone)}?text=${encodeURIComponent(msg)}`;
         return `
           <tr>
             <th scope="row">
-              <strong class="mono-id">${escapeHtml(l.leadRef)}</strong>
+              <div class="row-top-head">
+                <strong class="mono-id">${escapeHtml(l.leadRef)}</strong>
+                <span class="stage-badge ${l.status === 'CONTACTED' ? 'stage-IN_LAB' : 'stage-NEW_ORDER'}">${escapeHtml(l.status)}</span>
+              </div>
               <span class="row-sub">${escapeHtml(l.createdAt)}</span>
             </th>
             <td>
@@ -568,21 +572,17 @@
               <span class="row-sub">📱 ${escapeHtml(l.phone)}</span>
             </td>
             <td>
-              <strong>${escapeHtml(l.city || 'India')}${l.state ? `, ${escapeHtml(l.state)}` : ''}</strong>
+              <strong>${escapeHtml(l.city || 'India')}</strong>
               <span class="row-sub mono-id">${escapeHtml(l.pincode)}</span>
             </td>
             <td>
               <strong>${escapeHtml(l.itemsSummary)}</strong>
-              <span class="channel-chip">${escapeHtml(l.attributionChannel || 'DIRECT')}</span>
             </td>
             <td><strong>₹${Number(l.amount || 0).toLocaleString('en-IN')}</strong></td>
             <td>
-              <span class="stage-badge ${l.status === 'CONTACTED' ? 'stage-IN_LAB' : 'stage-NEW_ORDER'}">${escapeHtml(l.status)}</span>
-            </td>
-            <td>
               <div class="next-cell-actions">
-                <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-wa btn-xs" data-contact-lead="${escapeHtml(l.leadRef)}">💬 Recover</a>
-                <button type="button" class="btn btn-ghost btn-xs" data-dismiss-lead="${escapeHtml(l.leadRef)}">Dismiss</button>
+                <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-wa btn-xs btn-primary-act" data-contact-lead="${escapeHtml(l.leadRef)}">💬 Recover</a>
+                <button type="button" class="btn btn-ghost btn-xs" data-dismiss-lead="${escapeHtml(l.leadRef)}">✕</button>
               </div>
             </td>
           </tr>
@@ -607,8 +607,8 @@
       tbody.innerHTML = '';
       tableEl.hidden = true;
       emptyEl.hidden = false;
-      $('emptyQueueTitle').textContent = 'No orders in this station';
-      $('emptyQueueHint').textContent = 'Switch station tabs above or log a new order.';
+      $('emptyQueueTitle').textContent = 'Queue clear';
+      $('emptyQueueHint').textContent = 'No orders in this station.';
       return;
     }
 
@@ -637,16 +637,16 @@
 
         let quickBtnHtml = '';
         if (isDirectTick) {
-          quickBtnHtml = `<button type="button" class="btn btn-dark btn-xs" data-quick-step="${escapeHtml(nextKey)}" data-order-id="${escapeHtml(o.orderId)}">${escapeHtml(btnText)}</button>`;
+          quickBtnHtml = `<button type="button" class="btn btn-dark btn-xs btn-primary-act" data-quick-step="${escapeHtml(nextKey)}" data-order-id="${escapeHtml(o.orderId)}">${escapeHtml(btnText)}</button>`;
         } else if (nextKey === 'mark_delivered' && roleCanQuickTick) {
-          quickBtnHtml = `<button type="button" class="btn btn-dark btn-xs" data-quick-deliver="${escapeHtml(o.orderId)}">✓ Delivered</button>`;
+          quickBtnHtml = `<button type="button" class="btn btn-dark btn-xs btn-primary-act" data-quick-deliver="${escapeHtml(o.orderId)}">✓ Delivered</button>`;
         } else if (nextKey !== 'completed' && nextKey !== 'cancelled') {
-          quickBtnHtml = `<button type="button" class="btn btn-dark btn-xs" data-open-drawer="${escapeHtml(o.orderId)}">${escapeHtml(btnText)}</button>`;
+          quickBtnHtml = `<button type="button" class="btn btn-dark btn-xs btn-primary-act" data-open-drawer="${escapeHtml(o.orderId)}">${escapeHtml(btnText)}</button>`;
         }
 
         const courierLine = o.awbNumber
-          ? `<strong>${escapeHtml(o.courierPartner || 'Courier')}</strong><span class="row-sub">AWB: <a href="${escapeHtml(o.trackingUrl || '#')}" target="_blank" rel="noopener" class="mono-id">${escapeHtml(o.awbNumber)}</a></span>`
-          : `<strong>${escapeHtml(o.boxDimension || 'Box B')}</strong><span class="row-sub">${escapeHtml(o.chargeableKg || 1.8)} kg · ${escapeHtml(o.recommendedCourier || 'Delhivery')}</span>`;
+          ? `<div><strong>${escapeHtml(o.courierPartner || 'Courier')}</strong><span class="row-sub"><a href="${escapeHtml(o.trackingUrl || '#')}" target="_blank" rel="noopener" class="mono-id">${escapeHtml(o.awbNumber)}</a></span></div>`
+          : `<div><strong>${escapeHtml(o.boxDimension || 'Box B')}</strong><span class="row-sub">${escapeHtml(o.chargeableKg || 1.8)} kg · ${escapeHtml(o.recommendedCourier || 'Delhivery')}</span></div>`;
 
         const waPhone = String(o.customer?.phone || '').replace(/\D/g, '').slice(-10);
         const priceSpan = isAdmin ? ` · ₹${Number(o.grandTotal || 0).toLocaleString('en-IN')}` : '';
@@ -654,43 +654,40 @@
         return `
           <tr data-row-order="${escapeHtml(o.orderId)}">
             <th scope="row">
-              <div style="display:flex; align-items:center; gap:0.35rem;">
-                <button type="button" class="row-id-btn" data-open-drawer="${escapeHtml(o.orderId)}">${escapeHtml(o.orderId)}</button>
-                <button type="button" class="icon-chip" data-copy-id="${escapeHtml(o.orderId)}" aria-label="Copy ${escapeHtml(o.orderId)}">Copy</button>
+              <div class="row-top-head">
+                <div class="row-id-cluster">
+                  <button type="button" class="row-id-btn" data-open-drawer="${escapeHtml(o.orderId)}">${escapeHtml(o.orderId)}</button>
+                  <span class="sla-chip ${sla.cls}">${escapeHtml(sla.text)}</span>
+                </div>
+                <span class="stage-badge stage-${escapeHtml(o.erpStage)} mobile-only-stage">${escapeHtml(meta.label)}</span>
               </div>
               <span class="row-sub">${escapeHtml(o.createdAt)}${priceSpan}</span>
-              <div class="badge-row">
-                <span class="sla-chip ${sla.cls}">${escapeHtml(sla.text)}</span>
-                <span class="channel-chip">${escapeHtml(o.attributionChannel || 'DIRECT')}${o.creatorCode ? ` · ${escapeHtml(o.creatorCode)}` : ''}</span>
-              </div>
             </th>
             <td>
-              <strong>${escapeHtml(o.customer?.name || 'Customer')}</strong>
-              <span class="row-sub">${escapeHtml(o.customer?.city || '')}, ${escapeHtml(o.customer?.state || '')} · <strong class="mono-id">${escapeHtml(o.customer?.pincode || '')}</strong></span>
-              <span class="row-sub"><a href="https://wa.me/91${escapeHtml(waPhone)}" target="_blank" rel="noopener">📱 ${escapeHtml(o.customer?.phone || '')}</a></span>
+              <strong>${escapeHtml(o.customer?.name || 'Customer')}</strong> · <span class="mono-id">${escapeHtml(o.customer?.pincode || '')}</span>
+              <span class="row-sub">${escapeHtml(o.customer?.city || '')} · <a href="https://wa.me/91${escapeHtml(waPhone)}" target="_blank" rel="noopener" class="wa-inline-link">📱 ${escapeHtml(o.customer?.phone || '')}</a></span>
             </td>
             <td>
               <strong>${escapeHtml(o.itemsSummary || (o.items?.[0]?.title ?? 'Custom Frame'))}</strong>
               ${renderSpecBadges(o)}
-              <div>${renderPhotoChips(o)}</div>
+              ${renderPhotoChips(o)}
             </td>
             <td>${renderProgressSegments(o)}</td>
             <td>
-              <span class="stage-badge stage-${escapeHtml(o.erpStage)}">${escapeHtml(meta.label)}</span>
-              ${o.issueType && o.erpStage === 'ISSUE_HOLD' ? `<span class="row-sub" style="color:var(--crimson); font-weight:600;">${escapeHtml(ISSUE_LABELS[o.issueType] || o.issueType)}</span>` : ''}
-            </td>
-            <td>
+              <div class="desktop-only-stage" style="margin-block-end:0.2rem;">
+                <span class="stage-badge stage-${escapeHtml(o.erpStage)}">${escapeHtml(meta.label)}</span>
+              </div>
+              ${o.issueType && o.erpStage === 'ISSUE_HOLD' ? `<span class="row-sub" style="color:var(--crimson); font-weight:700;">${escapeHtml(ISSUE_LABELS[o.issueType] || o.issueType)}</span>` : ''}
               ${courierLine}
               <div class="doc-chip-row">
-                <button type="button" class="icon-chip" data-print-slip="${escapeHtml(o.orderId)}">🖨 4"×6"</button>
+                <button type="button" class="icon-chip" data-print-slip="${escapeHtml(o.orderId)}">🖨 4×6</button>
                 <button type="button" class="icon-chip" data-print-gst="${escapeHtml(o.orderId)}">🧾 GST</button>
               </div>
             </td>
             <td>
-              <span class="row-sub" style="margin-block-end:0.25rem; font-weight:600; color:var(--ink-secondary);">${escapeHtml(o.nextStep?.label || 'Done')}</span>
               <div class="next-cell-actions">
                 ${quickBtnHtml}
-                <button type="button" class="btn btn-outline btn-xs" data-open-drawer="${escapeHtml(o.orderId)}">Manage</button>
+                <button type="button" class="btn btn-outline btn-xs" data-open-drawer="${escapeHtml(o.orderId)}">Open</button>
               </div>
             </td>
           </tr>
@@ -718,6 +715,24 @@
     }
   }
 
+  function renderCheckItem(step, o, isLocked, isNext, fallbackOwner) {
+    const entry = o.checklist?.[step.key];
+    const isDone = Boolean(entry?.done);
+    const chkId = `chk_${step.key}`;
+    const shortWho = (entry?.by || fallbackOwner).split(' ')[0];
+    return `
+      <li class="check-row${isDone ? ' is-done' : isNext ? ' is-next' : isLocked ? ' is-locked' : ''}">
+        <label class="check-tap-label" for="${chkId}">
+          <span class="check-left">
+            <input type="checkbox" id="${chkId}" data-step-toggle="${step.key}" ${isDone ? 'checked' : ''} ${isLocked ? 'disabled' : ''}>
+            <span>${escapeHtml(step.label)}</span>
+          </span>
+          <span class="check-stamp">${isDone ? `${escapeHtml(shortWho)} · ${escapeHtml(formatShortTime(entry.at))}` : isNext ? 'Next' : ''}</span>
+        </label>
+      </li>
+    `;
+  }
+
   function renderDrawer(o) {
     const meta = STAGE_META[o.erpStage] || STAGE_META.NEW_ORDER;
     const sla = computeSlaStatus(o);
@@ -732,18 +747,16 @@
     slaEl.className = `sla-chip ${sla.cls}`;
     slaEl.textContent = sla.text;
 
-    const payText = isAdmin
-      ? `Paid ₹${Number(o.grandTotal || 0).toLocaleString('en-IN')} (${o.paymentId || 'PREPAID'})`
-      : `Prepaid (${o.paymentId || 'VERIFIED'})`;
-    $('drawerMetaLine').textContent = `${o.createdAt} · ${payText} · Inv ${o.invoiceNumber || o.orderId}`;
+    const payText = isAdmin ? `₹${Number(o.grandTotal || 0).toLocaleString('en-IN')}` : 'Prepaid';
+    $('drawerMetaLine').textContent = `${o.createdAt} · ${payText} · ${o.invoiceNumber || o.orderId}`;
 
-    // Add-ons Alert Banner for Golden & Tinku
+    // Alerts Banner (only when present)
     const addonBanner = $('drawerAddonBanner');
     const addonAlerts = [];
-    if (o.giftWrap) addonAlerts.push('🎁 PACK WITH GIFT WRAP + PRINTED NOTE');
-    if (o.extraStrips) addonAlerts.push('🧲 INCLUDE EXTRA 8-PACK 3M STRIPS');
+    if (o.giftWrap) addonAlerts.push('🎁 GIFT WRAP');
+    if (o.extraStrips) addonAlerts.push('🧲 +8 3M STRIPS');
     if ((o.items || []).some((it) => it.requiresGorakhpurLab)) {
-      addonAlerts.push('🏭 ORDER 12×18+ PRINT FROM GORAKHPUR LAB');
+      addonAlerts.push('🏭 GORAKHPUR 12×18+');
     }
     if (addonAlerts.length) {
       addonBanner.hidden = false;
@@ -752,25 +765,168 @@
       addonBanner.hidden = true;
     }
 
-    // 5-Node Stepper
-    const nodes = [
-      { title: '1. Paid', done: true, sub: formatShortTime(o.createdAtIso) || 'Verified' },
-      { title: '2. Tinku 4/4', done: o.labDoneCount === 4, active: o.labDoneCount < 4 && o.erpStage !== 'CANCELLED', sub: o.labCompletedAt ? formatShortTime(o.labCompletedAt) : `${o.labDoneCount}/4 done` },
-      { title: '3. Golden', done: o.packDoneCount >= 3, active: o.labDoneCount === 4 && o.packDoneCount < 3, sub: o.awbNumber ? `AWB ${o.awbNumber}` : `${o.packDoneCount}/4 done` },
-      { title: '4. Transit', done: Boolean(o.shippedAt), active: o.erpStage === 'IN_TRANSIT', sub: o.shippedAt ? formatShortTime(o.shippedAt) : 'Pending' },
-      { title: '5. Delivered', done: Boolean(o.deliveredAt), active: false, sub: o.deliveredAt ? formatShortTime(o.deliveredAt) : 'Pending' }
-    ];
-    $('drawerStepper').innerHTML = nodes
-      .map(
-        (n) => `
-        <li class="step-node${n.done ? ' is-done' : n.active ? ' is-current' : ''}">
-          <strong>${escapeHtml(n.title)}</strong>
-          <span>${escapeHtml(n.sub)}</span>
-        </li>`
-      )
+    // Customer & Recipe
+    const waPhone = String(o.customer?.phone || '').replace(/\D/g, '').slice(-10);
+    $('drawerCustomerBox').innerHTML = `
+      <strong>${escapeHtml(o.customer?.name || '')}</strong>
+      <span class="row-sub"><a href="https://wa.me/91${escapeHtml(waPhone)}" target="_blank" rel="noopener" class="wa-inline-link">📱 +91 ${escapeHtml(o.customer?.phone || '')}</a></span>
+      <span class="row-sub" style="margin-block-start:0.25rem; color:var(--ink);">${escapeHtml(o.customer?.address || '')}, ${escapeHtml(o.customer?.city || '')}, ${escapeHtml(o.customer?.state || '')} <strong class="mono-id">${escapeHtml(o.customer?.pincode || '')}</strong></span>
+      <span class="row-sub" style="margin-block-start:0.22rem;">Box: <strong>${escapeHtml(o.boxDimension || 'Box B')}</strong> (${escapeHtml(o.chargeableKg || 1.8)} kg)</span>
+    `;
+
+    $('drawerItemsBox').innerHTML = (o.items || [])
+      .map((it) => {
+        const photos = (it.uploadedPhotos || []).filter((p) => p && p.url);
+        const exp = it.expectedPhotoCount || 1;
+        const missing = Math.max(0, exp - photos.length);
+        const filterCss = FILTER_CSS_MAP[it.colorFilter] || 'none';
+        const orientLabel = it.orientation === 'landscape' ? '↔ Land' : '↕ Port';
+        const finishLabel = String(it.paperFinish || 'Matte').includes('Gloss') ? 'Gloss' : 'Matte';
+        const filterLabel = FILTER_NAME_MAP[it.colorFilter] ? ` · ${FILTER_NAME_MAP[it.colorFilter]}` : '';
+        const repairLabel = it.freePhotoRepair ? ' · ✨ Repair' : '';
+
+        let thumbsHtml = '';
+        if (o.printsPurgedAt) {
+          thumbsHtml = `<div class="print-thumb-row"><span class="photo-chip is-muted">🔒 Purged</span></div>`;
+        } else {
+          const cards = photos.map((p, idx) => {
+            const zoom = Number(p.zoom || 100);
+            const posX = Number(p.posX ?? 50);
+            const posY = Number(p.posY ?? 50);
+            const cropNote = zoom !== 100 || posX !== 50 || posY !== 50 ? ` · ${zoom}%` : '';
+            return `
+              <a href="${escapeHtml(p.url)}" download="${escapeHtml(p.name || `${o.orderId}-${idx + 1}.jpg`)}" target="_blank" rel="noopener" class="print-file-card">
+                <span class="crop-thumb-frame">
+                  <img src="${escapeHtml(p.url)}" alt="Slot ${idx + 1}" style="filter:${filterCss}; transform:scale(${zoom / 100}); object-position:${posX}% ${posY}%; transform-origin:${posX}% ${posY}%;" loading="lazy">
+                </span>
+                <span>⬇ #${p.slotNumber || idx + 1}${escapeHtml(cropNote)}</span>
+              </a>
+            `;
+          });
+          if (missing > 0) {
+            cards.push(
+              `<a href="${buildCustomerWaUrl(o, 'request_photo')}" target="_blank" rel="noopener" class="photo-chip is-missing">⚠ ${missing}/${exp} · 💬 Ask</a>`
+            );
+          }
+          thumbsHtml = `<div class="print-thumb-row">${cards.join('')}</div>`;
+        }
+
+        return `
+          <div style="margin-block-end:0.35rem;">
+            <strong>${escapeHtml(it.qty || 1)}× ${escapeHtml(it.title || 'Frame')}</strong>
+            <span class="row-sub">${escapeHtml(it.mouldingName || '')} · ${escapeHtml(it.mountStyle || 'mat')} · ${escapeHtml(orientLabel)} · ${escapeHtml(finishLabel)}${escapeHtml(filterLabel)}${escapeHtml(repairLabel)}</span>
+            ${it.captionTitle ? `<span class="row-sub">"${escapeHtml(it.captionTitle)}"</span>` : ''}
+            ${thumbsHtml}
+          </div>
+        `;
+      })
       .join('');
 
-    // Next Dependency Callout
+    // Gate 1: Tinku (2 Gates)
+    const labCounter = $('drawerLabCounter');
+    labCounter.textContent = `${o.labDoneCount} / 2`;
+    labCounter.classList.toggle('is-done', o.labDoneCount === 2);
+
+    const labRoleLocked = currentRole === 'DISPATCH';
+    const holdOrClosed = o.erpStage === 'ISSUE_HOLD' || o.erpStage === 'CANCELLED' || Boolean(o.deliveredAt);
+
+    $('drawerLabChecklist').innerHTML = LAB_STEPS.map((step, idx) => {
+      const isDone = Boolean(o.checklist?.[step.key]?.done);
+      const prevDone = idx === 0 ? true : Boolean(o.checklist?.[LAB_STEPS[0].key]?.done);
+      const nextDone = idx === 0 ? Boolean(o.checklist?.[LAB_STEPS[1].key]?.done) : Boolean(o.checklist?.[PACK_STEPS[0].key]?.done);
+      const isLocked = labRoleLocked || (!isDone && !prevDone) || (isDone && nextDone) || holdOrClosed;
+      const isNext = !isDone && prevDone && !labRoleLocked && !holdOrClosed;
+      return renderCheckItem(step, o, isLocked, isNext, 'Tinku');
+    }).join('');
+
+    const proofBar = $('drawerProofBar');
+    const proofViewLink = $('drawerViewProofLink');
+    const proofUploadLabel = $('drawerProofUploadLabel');
+    const proofStatusBox = $('drawerProofStatusBox');
+    if (o.proofPhotoUrl) {
+      proofBar.classList.add('has-proof');
+      proofViewLink.hidden = false;
+      proofViewLink.href = o.proofPhotoUrl;
+      proofStatusBox.textContent = '✓ QC Photo Saved';
+      proofUploadLabel.textContent = '📷 Retake';
+    } else {
+      proofBar.classList.remove('has-proof');
+      proofViewLink.hidden = true;
+      proofStatusBox.textContent = 'QC Frame Photo';
+      proofUploadLabel.textContent = '📷 Snap QC';
+    }
+    proofUploadLabel.hidden = currentRole === 'DISPATCH';
+
+    // Gate 2: Golden (2 Gates split naturally around Courier/AWB)
+    const labComplete = o.labDoneCount === 2;
+    $('drawerPackLockNotice').hidden = labComplete;
+    const packCounter = $('drawerPackCounter');
+    packCounter.textContent = `${o.packDoneCount} / 2`;
+    packCounter.classList.toggle('is-done', o.packDoneCount === 2);
+
+    const packRoleLocked = currentRole === 'LAB';
+
+    // Step 3: 6-Layer Packed
+    const step3 = PACK_STEPS[0];
+    const s3Done = Boolean(o.checklist?.[step3.key]?.done);
+    const s4Done = Boolean(o.checklist?.[PACK_STEPS[1].key]?.done);
+    const s3Locked = packRoleLocked || (!s3Done && !labComplete) || (s3Done && s4Done) || holdOrClosed;
+    const s3Next = !s3Done && labComplete && !packRoleLocked && !holdOrClosed;
+    $('drawerPackChecklistTop').innerHTML = renderCheckItem(step3, o, s3Locked, s3Next, 'Golden');
+
+    // Courier + Kg + AWB
+    const courierSel = $('drawerCourierSelect');
+    const recCourier = o.courierPartner || (String(o.recommendedCourier || '').includes('Blue') ? 'Blue Dart' : 'Delhivery');
+    if (Array.from(courierSel.options).some((opt) => opt.value === recCourier)) {
+      courierSel.value = recCourier;
+    }
+    $('drawerWeightInput').value = o.actualWeightKg ?? '';
+    $('drawerSlabHint').textContent = `(max ${o.chargeableKg || 2.0}kg)`;
+    $('drawerAwbInput').value = o.awbNumber || '';
+    $('drawerAwbError').hidden = true;
+
+    const trackLink = $('drawerTrackLink');
+    if (o.awbNumber && o.trackingUrl) {
+      trackLink.hidden = false;
+      trackLink.href = o.trackingUrl;
+    } else {
+      trackLink.hidden = true;
+    }
+
+    // Step 4: AWB & Shipped
+    const step4 = PACK_STEPS[1];
+    const s4Locked = packRoleLocked || (!s4Done && !s3Done) || (s4Done && Boolean(o.deliveredAt)) || holdOrClosed;
+    const s4Next = !s4Done && s3Done && !packRoleLocked && !holdOrClosed;
+    $('drawerPackChecklistBottom').innerHTML = renderCheckItem(step4, o, s4Locked, s4Next, 'Golden');
+
+    // Disclosures
+    if (o.issueType) $('issueTypeSelect').value = o.issueType;
+    $('issueNotesInput').value = o.issueNotes || '';
+    $('internalNotesInput').value = o.internalNotes || '';
+    $('triggerReprintBtn').hidden = o.erpStage !== 'ISSUE_HOLD';
+    $('resumeIssueBtn').hidden = o.erpStage !== 'ISSUE_HOLD';
+    $('drawerIssueDetails').open = o.erpStage === 'ISSUE_HOLD';
+
+    const purgeBtn = $('purgePhotosBtn');
+    purgeBtn.hidden = !isAdmin;
+    purgeBtn.disabled = Boolean(o.printsPurgedAt);
+    purgeBtn.textContent = o.printsPurgedAt ? '🔒 Purged' : '🔒 Purge Photos (14d)';
+
+    const logs = Array.isArray(o.activityLog) ? o.activityLog : [];
+    $('drawerLogCount').textContent = String(logs.length);
+    $('drawerAuditList').innerHTML = logs.length
+      ? logs
+          .map(
+            (l) => `
+          <li>
+            <strong>${escapeHtml(l.text || '')}</strong>
+            <span class="audit-meta">${escapeHtml(l.by || 'System')} · ${escapeHtml(formatShortTime(l.at))}</span>
+          </li>`
+          )
+          .join('')
+      : `<li>No events yet.</li>`;
+
+    // Sticky Bottom Action Dock
     const nextBar = $('drawerNextBar');
     const waBtn = $('drawerContextWaBtn');
     const advBtn = $('drawerPrimaryAdvanceBtn');
@@ -778,8 +934,8 @@
     if (o.erpStage === 'ISSUE_HOLD' || o.erpStage === 'CANCELLED') nextBar.classList.add('is-hold');
     else if (o.erpStage === 'DELIVERED') nextBar.classList.add('is-complete');
 
-    $('drawerNextOwner').textContent = o.nextStep?.owner || 'Station';
-    $('drawerNextLabel').textContent = `Next: ${o.nextStep?.label || 'Completed'}`;
+    $('drawerNextOwner').textContent = o.nextStep?.owner || 'Status';
+    $('drawerNextLabel').textContent = o.nextStep?.label || 'Done';
 
     const nextKey = o.nextStep?.key || 'completed';
     const missingPhotos = (o.expectedPhotoCount || 1) > (o.realUploadedCount || 0);
@@ -787,19 +943,19 @@
     if (missingPhotos && o.labDoneCount === 0) {
       waBtn.hidden = false;
       waBtn.href = buildCustomerWaUrl(o, 'request_photo');
-      waBtn.textContent = '💬 Ask Missing Photo';
-    } else if (nextKey === 'lab_framed' || nextKey === 'lab_proof_ok') {
+      waBtn.textContent = '💬 Ask Photo';
+    } else if (nextKey === 'lab_proof_ok') {
       waBtn.hidden = false;
       waBtn.href = buildCustomerWaUrl(o, 'send_proof');
       waBtn.textContent = '💬 Send Proof';
     } else if (nextKey === 'pack_dispatched' || nextKey === 'mark_delivered') {
       waBtn.hidden = false;
       waBtn.href = buildCustomerWaUrl(o, 'send_tracking');
-      waBtn.textContent = '💬 Send Tracking';
+      waBtn.textContent = '💬 Tracking';
     } else if (nextKey === 'wall_nudge' || o.erpStage === 'DELIVERED') {
       waBtn.hidden = false;
       waBtn.href = buildCustomerWaUrl(o, 'wall_nudge');
-      waBtn.textContent = '💬 ₹100 Wall Nudge';
+      waBtn.textContent = '💬 ₹100 Nudge';
     } else {
       waBtn.hidden = true;
     }
@@ -815,218 +971,11 @@
       advBtn.hidden = true;
     } else if (nextKey === 'resolve_issue') {
       advBtn.hidden = false;
-      advBtn.textContent = 'Open Issue Controls ↓';
+      advBtn.textContent = 'Resolve Hold ↑';
     } else {
       advBtn.hidden = false;
-      advBtn.textContent = SHORT_BTN_LABELS[nextKey] || 'Complete Step →';
+      advBtn.textContent = SHORT_BTN_LABELS[nextKey] || '✓ Done →';
     }
-
-    // Customer & Recipe Box (shows orientation, finish, filter, repair, crop zoom/pan)
-    $('drawerCustomerBox').innerHTML = `
-      <strong>${escapeHtml(o.customer?.name || '')}</strong>
-      <span class="row-sub">📱 ${escapeHtml(o.customer?.phone || '')}${o.customer?.email ? ` · ${escapeHtml(o.customer.email)}` : ''}</span>
-      <span class="row-sub" style="margin-block-start:0.3rem; color:var(--ink);">${escapeHtml(o.customer?.address || '')}, ${escapeHtml(o.customer?.city || '')}, ${escapeHtml(o.customer?.state || '')} - <strong class="mono-id">${escapeHtml(o.customer?.pincode || '')}</strong></span>
-      <span class="row-sub" style="margin-block-start:0.3rem;">Box: <strong>${escapeHtml(o.boxDimension || 'Standard')}</strong> · Slab: <strong>${escapeHtml(o.chargeableKg || 1.8)} kg</strong></span>
-    `;
-
-    $('drawerItemsBox').innerHTML = (o.items || [])
-      .map((it) => {
-        const photos = (it.uploadedPhotos || []).filter((p) => p && p.url);
-        const exp = it.expectedPhotoCount || 1;
-        const missing = Math.max(0, exp - photos.length);
-        const filterCss = FILTER_CSS_MAP[it.colorFilter] || 'none';
-        const orientLabel = it.orientation === 'landscape' ? '↔ Landscape' : '↕ Portrait';
-        const finishLabel = it.paperFinish || 'Anti-Glare Matte Lustre';
-        const filterLabel = FILTER_NAME_MAP[it.colorFilter] ? ` · ${FILTER_NAME_MAP[it.colorFilter]}` : '';
-        const repairLabel = it.freePhotoRepair ? ' · ✨ Free Photo Repair' : '';
-
-        let thumbsHtml = '';
-        if (o.printsPurgedAt) {
-          thumbsHtml = `<span class="photo-chip is-muted">🔒 Cloud Print Files Purged</span>`;
-        } else {
-          const cards = photos.map((p, idx) => {
-            const zoom = Number(p.zoom || 100);
-            const posX = Number(p.posX ?? 50);
-            const posY = Number(p.posY ?? 50);
-            const cropNote = zoom !== 100 || posX !== 50 || posY !== 50 ? ` (${zoom}% crop)` : '';
-            return `
-              <a href="${escapeHtml(p.url)}" download="${escapeHtml(p.name || `${o.orderId}-${idx + 1}.jpg`)}" target="_blank" rel="noopener" class="print-file-card">
-                <span class="crop-thumb-frame">
-                  <img src="${escapeHtml(p.url)}" alt="Print ${idx + 1}" style="filter:${filterCss}; transform:scale(${zoom / 100}); object-position:${posX}% ${posY}%; transform-origin:${posX}% ${posY}%;" loading="lazy">
-                </span>
-                <span>⬇ Slot #${p.slotNumber || idx + 1}${escapeHtml(cropNote)}</span>
-              </a>
-            `;
-          });
-          if (missing > 0) {
-            cards.push(
-              `<a href="${buildCustomerWaUrl(o, 'request_photo')}" target="_blank" rel="noopener" class="photo-chip is-missing">⚠ ${missing}/${exp} Missing · 💬 Ask Customer</a>`
-            );
-          }
-          thumbsHtml = `<div class="print-thumb-row">${cards.join('')}</div>`;
-        }
-
-        return `
-          <div style="margin-block-end:0.5rem;">
-            <strong>${escapeHtml(it.qty || 1)}× ${escapeHtml(it.title || 'Custom Frame')}</strong>
-            <span class="row-sub">${escapeHtml(it.mouldingName || '')} · ${escapeHtml(it.mountStyle || 'museum')} · <strong>${escapeHtml(orientLabel)}</strong></span>
-            <span class="row-sub">${escapeHtml(finishLabel)}${escapeHtml(filterLabel)}${escapeHtml(repairLabel)} · ${escapeHtml(it.dpi || o.avgDpi || 300)} DPI</span>
-            ${it.captionTitle ? `<span class="row-sub">Caption: "${escapeHtml(it.captionTitle)}"</span>` : ''}
-            ${thumbsHtml}
-          </div>
-        `;
-      })
-      .join('');
-
-    // Gate 1: Tinku Lab Checklist + Pre-Pack Proof Photo Bar
-    const labCounter = $('drawerLabCounter');
-    labCounter.textContent = `${o.labDoneCount} / 4`;
-    labCounter.classList.toggle('is-done', o.labDoneCount === 4);
-
-    const labRoleLocked = currentRole === 'DISPATCH';
-    $('drawerLabChecklist').innerHTML = LAB_STEPS.map((step, idx) => {
-      const entry = o.checklist?.[step.key];
-      const isDone = Boolean(entry?.done);
-      const prevDone = idx === 0 ? true : Boolean(o.checklist?.[LAB_STEPS[idx - 1].key]?.done);
-      const nextDone =
-        idx < 3
-          ? Boolean(o.checklist?.[LAB_STEPS[idx + 1].key]?.done)
-          : Boolean(o.checklist?.[PACK_STEPS[0].key]?.done);
-      const isLocked =
-        labRoleLocked ||
-        (!isDone && !prevDone) ||
-        (isDone && nextDone) ||
-        o.erpStage === 'ISSUE_HOLD' ||
-        o.erpStage === 'CANCELLED' ||
-        Boolean(o.deliveredAt);
-      const isNext = !isDone && prevDone && !labRoleLocked && o.erpStage !== 'ISSUE_HOLD' && o.erpStage !== 'CANCELLED';
-
-      return `
-        <li class="check-row${isDone ? ' is-done' : isNext ? ' is-next' : isLocked ? ' is-locked' : ''}">
-          <div class="check-left">
-            <input type="checkbox" id="chk_${step.key}" data-step-toggle="${step.key}" ${isDone ? 'checked' : ''} ${isLocked ? 'disabled' : ''}>
-            <label for="chk_${step.key}">${escapeHtml(step.label)}</label>
-          </div>
-          <span class="check-stamp">${isDone ? `${escapeHtml(entry.by || 'Tinku')} · ${escapeHtml(formatShortTime(entry.at))}` : isNext ? 'Next up' : ''}</span>
-        </li>
-      `;
-    }).join('');
-
-    const proofBar = document.querySelector('.qc-proof-bar');
-    const proofViewLink = $('drawerViewProofLink');
-    const proofUploadLabel = $('drawerProofUploadLabel');
-    const proofStatusBox = $('drawerProofStatusBox');
-    if (o.proofPhotoUrl) {
-      proofBar?.classList.add('has-proof');
-      proofViewLink.hidden = false;
-      proofViewLink.href = o.proofPhotoUrl;
-      proofStatusBox.innerHTML = `<strong style="color:var(--emerald);">✓ Pre-Pack QC Frame Photo Saved</strong><span class="field-hint">Verified scratch-free before handover to Golden</span>`;
-      proofUploadLabel.textContent = '📷 Replace';
-    } else {
-      proofBar?.classList.remove('has-proof');
-      proofViewLink.hidden = true;
-      proofStatusBox.innerHTML = `<strong>Pre-Pack QC Frame Photo</strong><span class="field-hint">Snap finished frame before handover to Golden</span>`;
-      proofUploadLabel.textContent = '📷 Attach Proof';
-    }
-    proofUploadLabel.hidden = currentRole === 'DISPATCH';
-
-    // Gate 2: Golden Pack & Delivery Checklist
-    const labComplete = o.labDoneCount === 4;
-    $('drawerPackLockNotice').hidden = labComplete;
-    const packCounter = $('drawerPackCounter');
-    packCounter.textContent = `${o.packDoneCount} / 4`;
-    packCounter.classList.toggle('is-done', o.packDoneCount === 4);
-
-    const courierSel = $('drawerCourierSelect');
-    const recCourier = o.courierPartner || (String(o.recommendedCourier || '').includes('Blue') ? 'Blue Dart' : 'Delhivery');
-    if (Array.from(courierSel.options).some((opt) => opt.value === recCourier)) {
-      courierSel.value = recCourier;
-    }
-    $('drawerWeightInput').value = o.actualWeightKg ?? '';
-    $('drawerSlabHint').textContent = `Slab max: ${o.chargeableKg || 2.0} kg${o.actualWeightKg && o.chargeableKg && o.actualWeightKg > o.chargeableKg ? ' · ⚠ Over slab' : ''}`;
-    $('drawerAwbInput').value = o.awbNumber || '';
-    $('drawerAwbError').hidden = true;
-
-    const trackLink = $('drawerTrackLink');
-    if (o.awbNumber && o.trackingUrl) {
-      trackLink.hidden = false;
-      trackLink.href = o.trackingUrl;
-    } else {
-      trackLink.hidden = true;
-    }
-
-    const packRoleLocked = currentRole === 'LAB';
-    $('drawerPackChecklist').innerHTML = PACK_STEPS.map((step, idx) => {
-      const entry = o.checklist?.[step.key];
-      const isDone = Boolean(entry?.done);
-      const prevDone = idx === 0 ? labComplete : Boolean(o.checklist?.[PACK_STEPS[idx - 1].key]?.done);
-      const nextDone = idx < 3 ? Boolean(o.checklist?.[PACK_STEPS[idx + 1].key]?.done) : Boolean(o.deliveredAt);
-      const isLocked =
-        packRoleLocked ||
-        (!isDone && !prevDone) ||
-        (isDone && nextDone) ||
-        o.erpStage === 'ISSUE_HOLD' ||
-        o.erpStage === 'CANCELLED' ||
-        Boolean(o.deliveredAt);
-      const isNext = !isDone && prevDone && !packRoleLocked && o.erpStage !== 'ISSUE_HOLD' && o.erpStage !== 'CANCELLED';
-
-      return `
-        <li class="check-row${isDone ? ' is-done' : isNext ? ' is-next' : isLocked ? ' is-locked' : ''}">
-          <div class="check-left">
-            <input type="checkbox" id="chk_${step.key}" data-step-toggle="${step.key}" ${isDone ? 'checked' : ''} ${isLocked ? 'disabled' : ''}>
-            <label for="chk_${step.key}">${escapeHtml(step.label)}</label>
-          </div>
-          <span class="check-stamp">${isDone ? `${escapeHtml(entry.by || 'Golden')} · ${escapeHtml(formatShortTime(entry.at))}` : isNext ? 'Next up' : ''}</span>
-        </li>
-      `;
-    }).join('');
-
-    // Gate 3: Closure & Exceptions
-    const delivStamp = $('drawerDeliveryTimestamp');
-    delivStamp.textContent = o.deliveredAt ? `Delivered ${formatShortTime(o.deliveredAt)}` : o.erpStage === 'IN_TRANSIT' ? 'On Road' : 'Not Shipped';
-    delivStamp.classList.toggle('is-done', Boolean(o.deliveredAt));
-
-    const closureBox = $('drawerClosureActions');
-    if (o.erpStage === 'IN_TRANSIT' && currentRole !== 'LAB') {
-      closureBox.innerHTML = `
-        <button type="button" class="btn btn-dark btn-sm" id="drawerMarkDeliveredBtn">✓ Confirm Customer Delivery</button>
-        <a href="${buildCustomerWaUrl(o, 'send_tracking')}" target="_blank" rel="noopener" class="btn btn-wa btn-sm">💬 WhatsApp Tracking</a>
-      `;
-    } else if (o.erpStage === 'DELIVERED') {
-      closureBox.innerHTML = `
-        <a href="${buildCustomerWaUrl(o, 'wall_nudge')}" target="_blank" rel="noopener" class="btn btn-wa btn-sm" id="drawerWallNudgeLink">💬 Send ₹100 Wall-Shot Nudge${o.wallNudgeSentAt ? ' (Sent ✓)' : ''}</a>
-      `;
-    } else {
-      closureBox.innerHTML = `<span class="field-hint">Delivery confirmation unlocks automatically once Step 8 (Courier Handoff) is checked.</span>`;
-    }
-
-    if (o.issueType) $('issueTypeSelect').value = o.issueType;
-    $('issueNotesInput').value = o.issueNotes || '';
-    $('internalNotesInput').value = o.internalNotes || '';
-    $('triggerReprintBtn').hidden = o.erpStage !== 'ISSUE_HOLD';
-    $('resumeIssueBtn').hidden = o.erpStage !== 'ISSUE_HOLD';
-    if (o.erpStage === 'ISSUE_HOLD') {
-      $('drawerIssueDetails').open = true;
-    }
-
-    const purgeBtn = $('purgePhotosBtn');
-    purgeBtn.hidden = !isAdmin;
-    purgeBtn.disabled = Boolean(o.printsPurgedAt);
-    purgeBtn.textContent = o.printsPurgedAt ? '🔒 Photos Already Purged' : '🔒 Purge Cloud Photos (14d Rule)';
-
-    const logs = Array.isArray(o.activityLog) ? o.activityLog : [];
-    $('drawerLogCount').textContent = String(logs.length);
-    $('drawerAuditList').innerHTML = logs.length
-      ? logs
-          .map(
-            (l) => `
-          <li>
-            <strong>${escapeHtml(l.text || '')}</strong>
-            <span class="audit-meta">${escapeHtml(l.by || 'System')} · ${escapeHtml(formatShortTime(l.at))}</span>
-          </li>`
-          )
-          .join('')
-      : `<li>No workflow events recorded yet.</li>`;
   }
 
   function buildSingleThermalSlipHtml(o, addBreak = false) {
@@ -1051,13 +1000,13 @@
           <div class="ps-pin">PIN: ${escapeHtml(o.customer?.pincode || '')}</div>
         </div>
         <div class="ps-section">
-          <div class="ps-cap">Courier &amp; Box Spec</div>
+          <div class="ps-cap">Courier &amp; Box</div>
           <div>Courier: <strong>${escapeHtml(o.courierPartner || o.recommendedCourier || 'Delhivery')}</strong></div>
           <div>AWB: <strong style="font-family:monospace;">${escapeHtml(o.awbNumber || '____________________')}</strong></div>
           <div>Box: ${escapeHtml(o.boxDimension || 'Box B')} · Wt: <strong>${escapeHtml(o.actualWeightKg || o.chargeableKg || 1.8)} kg</strong></div>
         </div>
         <div class="ps-section" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
-          <div class="ps-cap">Pack Contents (${escapeHtml(o.createdAt)})</div>
+          <div class="ps-cap">Contents (${escapeHtml(o.createdAt)})</div>
           <div><strong>${escapeHtml(o.itemsSummary || 'Custom Archival Frame')}</strong></div>
           ${addons.length ? `<div class="ps-addons">${escapeHtml(addons.join(' · '))}</div>` : ''}
           <div style="font-size:7.5pt; margin-top:1.5mm;">From: Darpan Color Lab, Jangaliya More, Main Rd, Gopalganj, Bihar 841428 · +91 81065 11911</div>
@@ -1079,7 +1028,6 @@
     window.print();
   }
 
-  // P3 #12: 1-Click GST Tax Invoice Generator (CGST 9% + SGST 9% Intra-Bihar vs IGST 18% Inter-State)
   function printGstInvoice(orderId) {
     const o = orders.find((x) => x.orderId === orderId);
     if (!o) return;
@@ -1124,9 +1072,9 @@
             Mobile: +91 ${escapeHtml(o.customer?.phone || '')}
           </div>
           <div>
-            <strong>Payment &amp; Dispatch Details:</strong><br>
-            Payment Status: <strong>PREPAID (${escapeHtml(o.paymentId || 'VERIFIED')})</strong><br>
-            Place of Supply: <strong>${escapeHtml(o.customer?.state || 'Bihar')}</strong> (${isIntraBihar ? 'Intra-State CGST+SGST' : 'Inter-State IGST'})<br>
+            <strong>Payment &amp; Dispatch:</strong><br>
+            Payment: <strong>PREPAID (${escapeHtml(o.paymentId || 'VERIFIED')})</strong><br>
+            Supply: <strong>${escapeHtml(o.customer?.state || 'Bihar')}</strong> (${isIntraBihar ? 'CGST+SGST' : 'IGST'})<br>
             Courier: ${escapeHtml(o.courierPartner || o.recommendedCourier || 'Surface Courier')}${o.awbNumber ? ` · AWB: ${escapeHtml(o.awbNumber)}` : ''}
           </div>
         </div>
@@ -1134,10 +1082,10 @@
         <table class="gst-table">
           <thead>
             <tr>
-              <th>Description of Goods</th>
+              <th>Description</th>
               <th>HSN</th>
               <th>Qty</th>
-              <th>Taxable Value</th>
+              <th>Taxable</th>
               <th>GST (18%)</th>
               <th>Total (INR)</th>
             </tr>
@@ -1146,7 +1094,7 @@
             <tr>
               <td>
                 <strong>${escapeHtml(o.itemsSummary || 'Custom Framed Silver-Halide Photograph')}</strong>
-                ${o.creatorCode ? `<br><small>Promo Code Applied: ${escapeHtml(o.creatorCode)}</small>` : ''}
+                ${o.creatorCode ? `<br><small>Code: ${escapeHtml(o.creatorCode)}</small>` : ''}
               </td>
               <td>4414</td>
               <td>1</td>
@@ -1162,12 +1110,12 @@
             <tr><td>Taxable Amount</td><td style="text-align:right;">₹${taxable.toFixed(2)}</td></tr>
             ${taxRowsHtml}
             <tr><td>Shipping (6-Layer Armored)</td><td style="text-align:right;">Included</td></tr>
-            <tr><td>Grand Total (GST Inclusive)</td><td style="text-align:right;">₹${total.toFixed(2)}</td></tr>
+            <tr><td>Grand Total</td><td style="text-align:right;">₹${total.toFixed(2)}</td></tr>
           </tbody>
         </table>
 
         <div style="margin-top:6mm; font-size:8pt; border-top:1px solid #000; padding-top:2.5mm; display:flex; justify-content:space-between;">
-          <span>Computer generated tax invoice · Subject to Gopalganj jurisdiction.</span>
+          <span>Computer generated tax invoice · Gopalganj jurisdiction.</span>
           <strong>For Darpan Color Lab · Authorized Signatory</strong>
         </div>
       </article>
@@ -1178,7 +1126,7 @@
   async function uploadProofPhoto(file, orderId) {
     const label = $('drawerProofUploadLabel');
     const origText = label.textContent;
-    label.textContent = 'Uploading...';
+    label.textContent = 'Saving...';
     const contentType = file.type === 'image/jpg' ? 'image/jpeg' : file.type || 'image/jpeg';
 
     try {
@@ -1197,51 +1145,51 @@
         })
       });
       const signed = await signRes.json();
-      if (!signRes.ok || !signed.ok) throw new Error(signed.error || 'Could not sign proof upload');
+      if (!signRes.ok || !signed.ok) throw new Error(signed.error || 'Could not sign upload');
 
       const putRes = await fetch(signed.signedUrl, {
         method: 'PUT',
         headers: { 'Content-Type': contentType },
         body: file
       });
-      if (!putRes.ok) throw new Error('Cloud storage upload failed');
+      if (!putRes.ok) throw new Error('Cloud upload failed');
 
-      await mutateWorkflow(orderId, { proofPhotoPath: signed.storagePath }, 'Saved pre-pack QC frame proof');
+      await mutateWorkflow(orderId, { proofPhotoPath: signed.storagePath }, 'QC photo saved');
     } catch (err) {
-      showToast(err.message || 'Proof upload failed', true);
+      showToast(err.message || 'Upload failed', true);
     } finally {
       label.textContent = origText;
     }
   }
 
   function exportShiprocketCsv() {
+    closeToolsPopover();
     const targetList = getFilteredOrders();
     if (!targetList.length) {
-      showToast('No orders in current view to export', true);
+      showToast('No orders to export', true);
       return;
     }
     const headers = [
       'Order ID',
       'Invoice No',
       'Order Date',
-      'ERP Stage',
+      'Stage',
       'Customer Name',
       'Phone',
-      'Email',
       'Address',
       'City',
       'State',
       'Pincode',
-      'Payment Mode',
-      'Order Total',
+      'Payment',
+      'Total',
       'Gift Wrap',
-      'Extra 3M Strips',
-      'Box Dimension',
+      'Extra 3M',
+      'Box',
       'Weight (kg)',
-      'Courier Partner',
-      'AWB Number',
-      'Items Summary',
-      'Customer Photo URLs'
+      'Courier',
+      'AWB',
+      'Items',
+      'Photo URLs'
     ];
     const rows = targetList.map((o) => {
       const urls = (o.items || [])
@@ -1256,7 +1204,6 @@
         o.erpStage,
         q(o.customer?.name),
         o.customer?.phone || '',
-        q(o.customer?.email),
         q(o.customer?.address),
         q(o.customer?.city),
         q(o.customer?.state),
@@ -1278,7 +1225,15 @@
     a.href = URL.createObjectURL(blob);
     a.download = `Darpan_ERP_${activeFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
-    showToast(`Exported ${targetList.length} order(s) to CSV`);
+    showToast(`Exported ${targetList.length} order(s)`);
+  }
+
+  function triggerBatchPrint() {
+    closeToolsPopover();
+    if (activeFilter === 'LEADS') return;
+    const readyOnly = orders.filter((o) => STAGE_META[o.erpStage]?.group === 'DISPATCH');
+    const target = activeFilter === 'ALL' && readyOnly.length > 0 ? readyOnly : getFilteredOrders();
+    printDispatchSlips(target);
   }
 
   function copyText(text, label) {
@@ -1300,10 +1255,10 @@
       localStorage.setItem(OPERATOR_KEY, currentOperator);
       if (currentOperator.includes('Tinku')) setFilter('LAB');
       else if (currentOperator.includes('Golden')) setFilter('DISPATCH');
-      showToast(`Acting as: ${currentOperator}`);
+      else setFilter('ALL');
+      showToast(`Station: ${currentOperator}`);
     });
 
-    // Show / hide PIN toggle
     $('togglePinVisBtn')?.addEventListener('click', (e) => {
       const btn = e.currentTarget;
       const input = $('adminPinInput');
@@ -1318,13 +1273,12 @@
       $('adminPinInput').removeAttribute('aria-invalid');
     });
 
-    // Login Form
     $('adminPinForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       $('adminAuthError').hidden = true;
       const pinVal = $('adminPinInput').value.trim();
       if (!pinVal) {
-        $('adminAuthError').textContent = 'Enter your 6-digit PIN.';
+        $('adminAuthError').textContent = 'Enter 6-digit PIN.';
         $('adminAuthError').hidden = false;
         $('adminPinInput').focus();
         return;
@@ -1332,8 +1286,8 @@
       await fetchOrders(pinVal, false);
     });
 
-    // Lock Session
     $('lockSessionBtn')?.addEventListener('click', () => {
+      closeToolsPopover();
       sessionStorage.removeItem(SESSION_PIN_KEY);
       stopAutoSync();
       currentPin = '';
@@ -1344,35 +1298,25 @@
     });
 
     $('refreshOrdersBtn')?.addEventListener('click', () => {
+      closeToolsPopover();
       if (currentPin) fetchOrders(currentPin, false);
     });
 
-    // Tab visibility auto-refresh
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && currentPin) {
         fetchOrders(currentPin, true);
       }
     });
 
-    // Batch 4x6 Thermal Print (prints current filtered queue, or Ready-to-Pack if on All)
-    $('batchPrintSlipsBtn')?.addEventListener('click', () => {
-      if (activeFilter === 'LEADS') return;
-      const readyOnly = orders.filter((o) => STAGE_META[o.erpStage]?.group === 'DISPATCH');
-      const target = activeFilter === 'ALL' && readyOnly.length > 0 ? readyOnly : getFilteredOrders();
-      printDispatchSlips(target);
-    });
-
+    $('batchPrintSlipsBtn')?.addEventListener('click', triggerBatchPrint);
+    $('popBatchSlipsBtn')?.addEventListener('click', triggerBatchPrint);
     $('exportCsvBtn')?.addEventListener('click', exportShiprocketCsv);
+    $('popExportCsvBtn')?.addEventListener('click', exportShiprocketCsv);
 
-    // KPI Cards & Filter Pills
     document.querySelectorAll('[data-stage-filter]').forEach((btn) => {
       btn.addEventListener('click', () => setFilter(btn.getAttribute('data-stage-filter') || 'ALL'));
     });
-    document.querySelectorAll('[data-tab-filter]').forEach((btn) => {
-      btn.addEventListener('click', () => setFilter(btn.getAttribute('data-tab-filter') || 'ALL'));
-    });
 
-    // Instant Search + '/' shortcut
     $('queueSearchForm')?.addEventListener('submit', (e) => e.preventDefault());
     $('queueSearchInput')?.addEventListener('input', (e) => {
       searchQuery = e.target.value || '';
@@ -1385,7 +1329,7 @@
       }
     });
 
-    // Abandoned Leads Recovery Actions
+    // Leads Actions
     $('leadsTableBody')?.addEventListener('click', async (e) => {
       const contactLink = e.target.closest('[data-contact-lead]');
       if (contactLink) {
@@ -1413,14 +1357,8 @@
       }
     });
 
-    // Delegated Orders Table Actions
+    // Orders Table / Mobile Card Actions
     $('ordersTableBody')?.addEventListener('click', async (e) => {
-      const copyBtn = e.target.closest('[data-copy-id]');
-      if (copyBtn) {
-        copyText(copyBtn.getAttribute('data-copy-id'), copyBtn.getAttribute('data-copy-id'));
-        return;
-      }
-
       const printBtn = e.target.closest('[data-print-slip]');
       if (printBtn) {
         const ord = orders.find((x) => x.orderId === printBtn.getAttribute('data-print-slip'));
@@ -1439,7 +1377,7 @@
         const orderId = quickStepBtn.getAttribute('data-order-id');
         const stepKey = quickStepBtn.getAttribute('data-quick-step');
         quickStepBtn.disabled = true;
-        await mutateWorkflow(orderId, { toggleStep: { key: stepKey, done: true } }, `${orderId}: Step completed`);
+        await mutateWorkflow(orderId, { toggleStep: { key: stepKey, done: true } }, `${orderId} updated`);
         return;
       }
 
@@ -1447,7 +1385,7 @@
       if (quickDeliverBtn) {
         const orderId = quickDeliverBtn.getAttribute('data-quick-deliver');
         quickDeliverBtn.disabled = true;
-        await mutateWorkflow(orderId, { markDelivered: true }, `${orderId}: Marked Delivered`);
+        await mutateWorkflow(orderId, { markDelivered: true }, `${orderId} delivered`);
         return;
       }
 
@@ -1468,7 +1406,7 @@
       const o = orders.find((x) => x.orderId === activeDrawerOrderId);
       if (!o) return;
       const block = `${o.orderId} | ${o.customer?.name}\nPh: +91 ${o.customer?.phone}\n${o.customer?.address}, ${o.customer?.city}, ${o.customer?.state} - ${o.customer?.pincode}`;
-      copyText(block, 'Ship-To Address');
+      copyText(block, 'address');
     });
 
     $('drawerPrintSlipBtn')?.addEventListener('click', () => {
@@ -1501,7 +1439,7 @@
 
       if (nextKey === 'wall_nudge') {
         window.open(buildCustomerWaUrl(o, 'wall_nudge'), '_blank', 'noopener');
-        await mutateWorkflow(o.orderId, { markWallNudgeSent: true }, 'Wall-shot nudge logged');
+        await mutateWorkflow(o.orderId, { markWallNudgeSent: true }, 'Nudge logged');
         return;
       }
 
@@ -1521,7 +1459,7 @@
             awbNumber: awb,
             completeNextStep: true
           },
-          `${o.orderId}: ${o.nextStep.label}`
+          `${o.orderId} shipped`
         );
         return;
       }
@@ -1532,7 +1470,7 @@
           actualWeightKg: $('drawerWeightInput').value.trim() || undefined,
           completeNextStep: true
         },
-        `${o.orderId}: Advanced`
+        `${o.orderId} updated`
       );
     });
 
@@ -1542,7 +1480,7 @@
       const stepKey = chk.getAttribute('data-step-toggle');
       const done = chk.checked;
 
-      if (done && (stepKey === 'pack_awb_bound' || stepKey === 'pack_dispatched')) {
+      if (done && stepKey === 'pack_dispatched') {
         const awb = $('drawerAwbInput').value.trim();
         if (awb.length < 3) {
           chk.checked = false;
@@ -1561,7 +1499,7 @@
           awbNumber: $('drawerAwbInput').value.trim() || undefined,
           toggleStep: { key: stepKey, done }
         },
-        done ? 'Checklist updated' : 'Step reopened'
+        done ? 'Gate checked' : 'Gate reopened'
       );
       if (!updated) {
         chk.checked = !done;
@@ -1584,17 +1522,8 @@
           actualWeightKg: $('drawerWeightInput').value.trim() || null,
           awbNumber: awb
         },
-        awb ? `Saved AWB ${awb}` : 'Saved parcel details'
+        awb ? `Saved AWB ${awb}` : 'Saved parcel'
       );
-    });
-
-    $('drawerClosureActions')?.addEventListener('click', async (e) => {
-      if (e.target.closest('#drawerMarkDeliveredBtn') && activeDrawerOrderId) {
-        await mutateWorkflow(activeDrawerOrderId, { markDelivered: true }, `${activeDrawerOrderId}: Delivered`);
-      }
-      if (e.target.closest('#drawerWallNudgeLink') && activeDrawerOrderId) {
-        await mutateWorkflow(activeDrawerOrderId, { markWallNudgeSent: true });
-      }
     });
 
     $('drawerIssueForm')?.addEventListener('submit', async (e) => {
@@ -1608,7 +1537,7 @@
             issueNotes: $('issueNotesInput').value.trim()
           }
         },
-        'Order placed on Issue Hold'
+        'Order on hold'
       );
     });
 
@@ -1617,13 +1546,13 @@
       await mutateWorkflow(
         activeDrawerOrderId,
         { resolveIssue: { mode: 'reprint_replacement' } },
-        '24h Replacement triggered: Reset to Tinku (Lab)'
+        'Reset for 24h reprint'
       );
     });
 
     $('resumeIssueBtn')?.addEventListener('click', async () => {
       if (!activeDrawerOrderId) return;
-      await mutateWorkflow(activeDrawerOrderId, { resolveIssue: { mode: 'resume' } }, 'Order resumed');
+      await mutateWorkflow(activeDrawerOrderId, { resolveIssue: { mode: 'resume' } }, 'Resumed');
     });
 
     $('drawerNotesForm')?.addEventListener('submit', async (e) => {
@@ -1632,19 +1561,19 @@
       await mutateWorkflow(
         activeDrawerOrderId,
         { internalNotes: $('internalNotesInput').value.trim() },
-        'Shopfloor note saved'
+        'Note saved'
       );
     });
 
     $('purgePhotosBtn')?.addEventListener('click', async () => {
-      if (!activeDrawerOrderId) return;
+      if (!activeDrawerOrderId || currentRole !== 'ADMIN') return;
+      if (!window.confirm(`Delete original photos for ${activeDrawerOrderId} from cloud storage?`)) {
+        return;
+      }
       try {
         const res = await fetch('/api/orders/purge-photos', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-pin': currentPin
-          },
+          headers: { 'Content-Type': 'application/json', 'x-admin-pin': currentPin },
           body: JSON.stringify({ orderId: activeDrawerOrderId })
         });
         const data = await res.json();
@@ -1653,142 +1582,148 @@
         orders = orders.map((o) => (o.orderId === activeDrawerOrderId ? updated : o));
         renderAll();
         renderDrawer(updated);
-        showToast(`Purged ${data.purgedCount} cloud photo file(s)`);
+        showToast(`Purged ${data.purgedCount} file(s)`);
       } catch (err) {
         showToast(err.message || 'Purge failed', true);
       }
     });
 
-    // + Add Manual / WhatsApp Order Modal
-    const newOrderModal = $('newOrderDialog');
+    // + Order Modal
     $('openNewOrderBtn')?.addEventListener('click', () => {
       $('moFormError').hidden = true;
-      newOrderModal?.showModal();
+      $('newOrderDialog')?.showModal();
     });
-    $('cancelNewOrderBtn')?.addEventListener('click', () => newOrderModal?.close());
+
+    $('cancelNewOrderBtn')?.addEventListener('click', () => {
+      $('newOrderDialog')?.close();
+    });
 
     $('moPack')?.addEventListener('change', (e) => {
       const opt = e.target.selectedOptions?.[0];
-      if (opt?.dataset.price) $('moAmount').value = opt.dataset.price;
+      if (opt?.dataset.price) {
+        $('moAmount').value = opt.dataset.price;
+      }
     });
 
-    $('moPin')?.addEventListener('input', async (e) => {
+    $('moPin')?.addEventListener('input', (e) => {
       const pin = e.target.value.replace(/\D/g, '').slice(0, 6);
       e.target.value = pin;
-      if (/^[1-8][0-9]{5}$/.test(pin)) {
-        try {
-          const r = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
-          const d = await r.json();
-          const po = d?.[0]?.PostOffice?.[0];
-          if (po) {
-            if (po.District) $('moCity').value = po.District;
-            if (po.State) $('moState').value = po.State;
-          }
-        } catch (_) {}
+      if (pin === '841428') {
+        $('moCity').value = 'Gopalganj';
+        $('moState').value = 'Bihar';
+      } else if (/^8[0-5]/.test(pin) && !$('moCity').value) {
+        $('moState').value = 'Bihar';
+      } else if (/^27[34]/.test(pin) && !$('moCity').value) {
+        $('moCity').value = 'Gorakhpur';
+        $('moState').value = 'Uttar Pradesh';
       }
     });
 
     $('newOrderForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const form = e.currentTarget;
+      const errEl = $('moFormError');
+      errEl.hidden = true;
+
       if (!form.checkValidity()) {
-        $('moFormError').hidden = false;
+        errEl.hidden = false;
         form.querySelector(':invalid')?.focus();
         return;
       }
 
-      const submitBtn = $('submitNewOrderBtn');
-      submitBtn.disabled = true;
+      const packOpt = $('moPack').selectedOptions[0];
+      const moulding = $('moMoulding').value;
+      const amount = Math.max(1, Number(String($('moAmount').value).replace(/[^\d.]/g, '')) || 2299);
+      const orderId = `DRP-${Math.floor(10000 + Math.random() * 90000)}`;
+      const slotsCount = Number(packOpt.dataset.slots || 1);
+      const sizeCode = packOpt.dataset.size || '8x12';
+      const giftWrap = Boolean($('moGiftWrap').checked);
+      const extraStrips = Boolean($('moExtraStrips').checked);
+      const freePhotoRepair = Boolean($('moFreeRepair').checked);
+
+      const payload = {
+        orderId,
+        paymentId: $('moPayId').value.trim() || 'UPI_WA_PAID',
+        paymentStatus: 'VERIFIED',
+        paymentMode: 'prepaid',
+        createdBy: currentOperator,
+        attributionChannel: $('moChannel').value,
+        giftWrap,
+        extraStrips,
+        customer: {
+          name: $('moName').value.trim(),
+          phone: $('moPhone').value.replace(/\D/g, '').slice(-10),
+          address: $('moAddress').value.trim(),
+          city: $('moCity').value.trim(),
+          state: $('moState').value.trim(),
+          pincode: $('moPin').value.trim()
+        },
+        items: [
+          {
+            id: `ITEM-${Date.now()}`,
+            title: packOpt.value,
+            size: sizeCode,
+            expectedPhotoCount: slotsCount,
+            hasCustomerUploads: false,
+            freePhotoRepair,
+            orientation: 'portrait',
+            paperFinish: 'Anti-Glare Matte Lustre',
+            mouldingName: moulding,
+            mountStyle: 'museum',
+            qty: 1,
+            unitPrice: amount,
+            lineTotal: amount,
+            dpi: 300,
+            uploadedPhotos: []
+          }
+        ],
+        itemsSummary: `1× ${packOpt.value} (${moulding})`,
+        avgDpi: 300,
+        boxDimension: packOpt.dataset.box || '36×26×9.5 cm',
+        chargeableKg: Number(packOpt.dataset.kg || 1.78),
+        recommendedCourier: 'Delhivery Surface',
+        subtotal: amount,
+        shipping: 0,
+        discount: 0,
+        grandTotal: amount,
+        payNow: amount,
+        payOnDelivery: 0
+      };
+
+      const btn = $('submitNewOrderBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
       try {
-        const packOpt = $('moPack').selectedOptions[0];
-        const title = $('moPack').value;
-        const moulding = $('moMoulding').value;
-        const amount = Number(String($('moAmount').value).replace(/[^\d.]/g, '')) || 0;
-        const pin = $('moPin').value.trim();
-        const giftWrap = Boolean($('moGiftWrap')?.checked);
-        const extraStrips = Boolean($('moExtraStrips')?.checked);
-        const freePhotoRepair = Boolean($('moFreeRepair')?.checked);
-        const addonSuffix = [giftWrap ? 'Gift Wrap' : '', extraStrips ? '+8 3M Strips' : ''].filter(Boolean).join(' + ');
-
-        const orderPayload = {
-          orderId: `DRP-${Math.floor(10000 + Math.random() * 90000)}`,
-          paymentId: $('moPayId').value.trim() || `WA_${Date.now()}`,
-          paymentMode: 'prepaid',
-          paymentStatus: 'VERIFIED',
-          createdBy: currentOperator,
-          attributionChannel: $('moChannel').value,
-          giftWrap,
-          extraStrips,
-          customer: {
-            name: $('moName').value.trim(),
-            phone: $('moPhone').value.replace(/\D/g, '').slice(-10),
-            email: '',
-            address: $('moAddress').value.trim(),
-            pincode: pin,
-            city: $('moCity').value.trim(),
-            state: $('moState').value.trim()
-          },
-          items: [
-            {
-              id: `ITEM-${Date.now()}`,
-              title,
-              size: packOpt?.dataset.size || '8x12',
-              expectedPhotoCount: Number(packOpt?.dataset.slots || 3),
-              orientation: 'portrait',
-              mouldingName: moulding,
-              mountStyle: 'museum',
-              paperFinish: 'Anti-Glare Matte Lustre',
-              colorFilter: 'none',
-              freePhotoRepair,
-              hasCustomerUploads: false,
-              dpi: 300,
-              qty: 1,
-              unitPrice: amount,
-              lineTotal: amount,
-              uploadedPhotos: []
-            }
-          ],
-          itemsSummary: `1× ${title} [${moulding}]${addonSuffix ? ` + ${addonSuffix}` : ''}`,
-          avgDpi: 300,
-          boxDimension: packOpt?.dataset.box || '36×26×9.5 cm',
-          chargeableKg: Number(packOpt?.dataset.kg || 1.78),
-          recommendedCourier: pin.startsWith('8') || pin.startsWith('2') ? 'Delhivery One Surface' : 'Blue Dart',
-          subtotal: amount,
-          shipping: 0,
-          discount: 0,
-          grandTotal: amount,
-          payNow: amount,
-          payOnDelivery: 0
-        };
-
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderPayload)
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || 'Could not create order');
-
-        newOrderModal?.close();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to create order');
+        $('newOrderDialog')?.close();
         form.reset();
+        $('moState').value = 'Bihar';
         $('moAmount').value = '2299';
         $('moPayId').value = 'UPI_WA_PAID';
-        $('moState').value = 'Bihar';
         await fetchOrders(currentPin, true);
-        showToast(`Created ${data.orderId} in Tinku's Lab Queue`);
+        showToast(`Created ${orderId}`);
       } catch (err) {
-        showToast(err.message || 'Failed to create order', true);
+        errEl.textContent = err.message || 'Could not save order';
+        errEl.hidden = false;
       } finally {
-        submitBtn.disabled = false;
+        btn.disabled = false;
+        btn.textContent = 'Create →';
       }
     });
+  }
 
-    // Auto-restore active PIN session on reload
+  document.addEventListener('DOMContentLoaded', () => {
+    bindEvents();
     const savedPin = sessionStorage.getItem(SESSION_PIN_KEY);
     if (savedPin) {
       fetchOrders(savedPin, true);
     }
-  }
-
-  document.addEventListener('DOMContentLoaded', bindEvents);
+  });
 })();

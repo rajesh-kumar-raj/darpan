@@ -2,66 +2,78 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Darpan Ops ERP | Lab &amp; Dispatch Console</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Darpan Ops | Lab &amp; Dispatch</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin.css">
 </head>
 <body>
-  <!-- SCREEN UI SHELL (Hidden during 4x6 label or GST invoice print) -->
+  <!-- SCREEN SHELL (Hidden during 4x6 thermal slip or GST print) -->
   <div class="erp-app" id="erpAppShell">
     <header class="erp-topbar">
       <div class="topbar-left">
         <div class="brand-lockup">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span class="brand-title">DARPAN OPS</span>
-          <span class="brand-tag">ERP</span>
+          <span class="brand-dot" id="liveDotStatus" aria-hidden="true"></span>
+          <span class="brand-title">DARPAN</span>
+          <span class="brand-tag">OPS</span>
         </div>
-        <span class="storage-pill" id="kpiStorageStatus">Connecting...</span>
-        <span class="sync-pill" id="liveSyncIndicator" hidden>Live 30s</span>
+        <span class="storage-pill hide-xs" id="kpiStorageStatus">Live</span>
+        <span class="sync-pill hide-sm" id="liveSyncIndicator" hidden>30s</span>
       </div>
 
       <div class="topbar-right" id="topbarControls" hidden>
-        <span class="role-lock-badge" id="lockedRoleBadge" hidden>Tinku · Lab</span>
+        <span class="role-lock-badge" id="lockedRoleBadge" hidden>Tinku</span>
 
         <div class="operator-select-wrap" id="adminOperatorWrap">
-          <label for="activeOperatorSelect" class="sr-only">Active Operator</label>
-          <select id="activeOperatorSelect" name="operator" class="operator-select" aria-label="Active Shopfloor Operator">
-            <option value="Rajesh (Founder)">Admin: Rajesh · All</option>
-            <option value="Tinku (Lab)">Act as: Tinku · Lab</option>
-            <option value="Golden (Dispatch)">Act as: Golden · Delivery</option>
+          <label for="activeOperatorSelect" class="sr-only">Active Station</label>
+          <select id="activeOperatorSelect" name="operator" class="operator-select" aria-label="Active Station">
+            <option value="Rajesh (Founder)">Rajesh · All</option>
+            <option value="Tinku (Lab)">Tinku · Lab</option>
+            <option value="Golden (Dispatch)">Golden · Pack</option>
           </select>
         </div>
 
-        <button type="button" class="btn btn-dark btn-sm" id="openNewOrderBtn">+ Add Order</button>
-        <button type="button" class="btn btn-outline btn-sm" id="batchPrintSlipsBtn">🖨 Batch Slips</button>
-        <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">⬇ CSV</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="refreshOrdersBtn" aria-label="Refresh queue">↻</button>
-        <a href="/" class="btn btn-ghost btn-sm">Store ↗</a>
-        <button type="button" class="btn btn-ghost btn-sm" id="lockSessionBtn">Lock</button>
+        <button type="button" class="btn btn-dark btn-sm" id="openNewOrderBtn">+ Order</button>
+        <button type="button" class="btn btn-outline btn-sm hide-md" id="batchPrintSlipsBtn">🖨 Slips</button>
+        <button type="button" class="btn btn-outline btn-sm hide-md" id="exportCsvBtn">⬇ CSV</button>
+
+        <button
+          type="button"
+          class="btn btn-outline btn-sm icon-only-btn"
+          id="toolsMenuBtn"
+          popovertarget="toolsMenuPopover"
+          aria-label="More actions"
+        >⋯</button>
+
+        <div id="toolsMenuPopover" popover="auto" class="tools-popover" role="menu" aria-label="Console actions">
+          <button type="button" class="pop-item show-md" id="popBatchSlipsBtn" role="menuitem">🖨 Print Ready Slips (4"×6")</button>
+          <button type="button" class="pop-item show-md" id="popExportCsvBtn" role="menuitem">⬇ Export CSV Manifest</button>
+          <button type="button" class="pop-item" id="refreshOrdersBtn" role="menuitem">↻ Sync Queue Now</button>
+          <a href="/" class="pop-item" role="menuitem">↗ Open Storefront</a>
+          <button type="button" class="pop-item is-danger" id="lockSessionBtn" role="menuitem">🔒 Lock Console</button>
+        </div>
       </div>
     </header>
 
     <main class="erp-main">
-      <!-- PIN AUTH GATE (No pre-filled PIN in HTML markup) -->
+      <!-- PIN GATE (Zero pre-filled PIN) -->
       <section id="adminLoginBox" class="login-card" aria-labelledby="loginHeading">
         <div class="login-head">
-          <span class="login-eyebrow">Gopalganj Lab &amp; Delivery</span>
-          <h1 id="loginHeading">Unlock Shopfloor ERP</h1>
+          <span class="login-eyebrow">Gopalganj Lab &amp; Dispatch</span>
+          <h1 id="loginHeading">Enter PIN</h1>
         </div>
 
         <form id="adminPinForm" method="POST" action="/api/orders" novalidate>
           <div class="form-field">
-            <label for="adminPinInput">Your Personal PIN <span aria-hidden="true">*</span></label>
-            <span class="field-hint">Tinku (Lab), Golden (Delivery), or Rajesh (Admin) PIN</span>
+            <label for="adminPinInput">Station PIN</label>
             <div class="pin-input-row">
               <input
                 type="password"
                 id="adminPinInput"
                 name="pin"
-                placeholder="Enter 6-digit PIN"
+                placeholder="6-digit PIN"
                 inputmode="numeric"
                 autocomplete="current-password"
                 autocorrect="off"
@@ -70,98 +82,38 @@
                 enterkeyhint="done"
                 required
                 minlength="4"
+                autofocus
                 aria-describedby="adminAuthError"
               >
-              <button type="button" class="btn btn-ghost btn-sm" id="togglePinVisBtn" aria-pressed="false" aria-label="Show PIN">Show</button>
+              <button type="button" class="btn btn-outline btn-sm" id="togglePinVisBtn" aria-pressed="false" aria-label="Show PIN">Show</button>
             </div>
-            <p id="adminAuthError" class="field-error" role="alert" hidden>Invalid PIN. Check and retry.</p>
+            <p id="adminAuthError" class="field-error" role="alert" hidden>Invalid PIN.</p>
           </div>
 
-          <button type="submit" class="btn btn-dark btn-block" id="unlockQueueBtn">Unlock Console →</button>
+          <button type="submit" class="btn btn-dark btn-block" id="unlockQueueBtn">Unlock →</button>
         </form>
       </section>
 
-      <!-- PROTECTED ERP WORKSPACE -->
+      <!-- WORKSPACE -->
       <div id="adminDashboard" class="erp-workspace" hidden>
-        <h1 class="sr-only">Order Production and Dispatch Queue</h1>
+        <h1 class="sr-only">Orders &amp; Production Queue</h1>
 
-        <!-- 6-CARD LIVE PIPELINE KPI STRIP -->
-        <section class="kpi-strip" aria-label="Pipeline Stage Summary">
-          <button type="button" class="kpi-card is-active" data-stage-filter="ALL">
-            <div class="kpi-top">
-              <span class="kpi-label">Pilot Total</span>
-              <span class="kpi-sub" id="kpiTotalRevenue">₹0</span>
-            </div>
-            <strong class="kpi-val" id="kpiTotalOrders">0 / 50</strong>
-            <div class="mini-meter" aria-hidden="true"><span id="kpiPilotBar" style="inline-size:0%"></span></div>
-          </button>
-
-          <button type="button" class="kpi-card" data-stage-filter="LAB">
-            <div class="kpi-top">
-              <span class="kpi-label">1. Lab &amp; Frame</span>
-              <span class="kpi-owner">Tinku</span>
-            </div>
-            <strong class="kpi-val" id="kpiLabCount">0</strong>
-            <span class="kpi-foot" id="kpiLabSub">Print · Frame · Proof</span>
-          </button>
-
-          <button type="button" class="kpi-card" data-stage-filter="DISPATCH">
-            <div class="kpi-top">
-              <span class="kpi-label">2. Pack &amp; Ship</span>
-              <span class="kpi-owner">Golden</span>
-            </div>
-            <strong class="kpi-val" id="kpiDispatchCount">0</strong>
-            <span class="kpi-foot" id="kpiDispatchSub">6-Layer · Scale · AWB</span>
-          </button>
-
-          <button type="button" class="kpi-card" data-stage-filter="TRANSIT">
-            <div class="kpi-top">
-              <span class="kpi-label">3. In Transit</span>
-              <span class="kpi-owner">Courier</span>
-            </div>
-            <strong class="kpi-val" id="kpiTransitCount">0</strong>
-            <span class="kpi-foot" id="kpiTransitSub">Live AWB Tracking</span>
-          </button>
-
-          <button type="button" class="kpi-card" data-stage-filter="DELIVERED">
-            <div class="kpi-top">
-              <span class="kpi-label">4. Delivered</span>
-              <span class="kpi-sub kpi-good" id="kpiDamageRate">0% Breakage</span>
-            </div>
-            <strong class="kpi-val" id="kpiDeliveredCount">0</strong>
-            <span class="kpi-foot" id="kpiCollectedNow">0 Completed</span>
-          </button>
-
-          <button type="button" class="kpi-card" data-stage-filter="ISSUES" id="kpiIssuesCard">
-            <div class="kpi-top">
-              <span class="kpi-label">Holds / SLA</span>
-              <span class="kpi-owner">24h SLA</span>
-            </div>
-            <strong class="kpi-val" id="kpiIssuesCount">0</strong>
-            <span class="kpi-foot" id="kpiIssuesSub">All Clear</span>
-          </button>
-        </section>
-
-        <!-- FILTER TABS & INSTANT SEARCH BAR -->
-        <div class="toolbar-row">
-          <div class="filter-pills" role="group" aria-label="Filter queue by station">
-            <button type="button" class="pill-tab is-active" data-tab-filter="ALL">All <span class="pill-count" id="tabCountAll">0</span></button>
-            <button type="button" class="pill-tab" data-tab-filter="LAB">1. Lab Queue <span class="pill-count" id="tabCountLab">0</span></button>
-            <button type="button" class="pill-tab" data-tab-filter="DISPATCH">2. Ready to Pack <span class="pill-count" id="tabCountDispatch">0</span></button>
-            <button type="button" class="pill-tab" data-tab-filter="TRANSIT">3. In Transit <span class="pill-count" id="tabCountTransit">0</span></button>
-            <button type="button" class="pill-tab" data-tab-filter="DELIVERED">4. Delivered <span class="pill-count" id="tabCountDelivered">0</span></button>
-            <button type="button" class="pill-tab" data-tab-filter="ISSUES">Issues <span class="pill-count" id="tabCountIssues">0</span></button>
-            <button type="button" class="pill-tab" data-tab-filter="LEADS" id="leadsFilterTab" hidden>💬 Leads <span class="pill-count" id="tabCountLeads">0</span></button>
+        <!-- COMPACT ADMIN PULSE + INSTANT SEARCH -->
+        <div class="pulse-search-bar">
+          <div class="pulse-pills" id="adminPulseBar">
+            <span class="pulse-chip"><strong id="kpiTotalOrders">0/50</strong> Pilot</span>
+            <span class="pulse-chip" id="pulseRevenueWrap"><strong id="kpiTotalRevenue">₹0</strong></span>
+            <span class="pulse-chip is-good" id="kpiDamageRate">0% Dmg</span>
           </div>
 
           <search class="search-box">
             <form id="queueSearchForm" action="/admin" method="GET">
-              <label for="queueSearchInput" class="sr-only">Search Order ID, Phone, Name, PIN or AWB</label>
+              <label for="queueSearchInput" class="sr-only">Search ID, phone, PIN, or AWB</label>
               <input
                 type="search"
                 id="queueSearchInput"
                 name="q"
-                placeholder="Search DRP ID, phone, PIN, AWB ( / )"
+                placeholder="Search ID, phone, PIN, AWB..."
                 autocorrect="off"
                 autocapitalize="none"
                 spellcheck="false"
@@ -170,252 +122,268 @@
           </search>
         </div>
 
-        <!-- LIVE ORDERS QUEUE TABLE -->
+        <!-- SINGLE UNIFIED STATION STRIP (No duplicate KPI + Tab rows) -->
+        <nav class="station-strip" aria-label="Filter by station">
+          <button type="button" class="station-tab is-active" data-stage-filter="ALL">
+            <span class="st-name">All</span>
+            <strong class="st-count" id="tabCountAll">0</strong>
+          </button>
+          <button type="button" class="station-tab" data-stage-filter="LAB">
+            <span class="st-name">Lab · Tinku</span>
+            <strong class="st-count" id="kpiLabCount">0</strong>
+          </button>
+          <button type="button" class="station-tab" data-stage-filter="DISPATCH">
+            <span class="st-name">Pack · Golden</span>
+            <strong class="st-count" id="kpiDispatchCount">0</strong>
+          </button>
+          <button type="button" class="station-tab" data-stage-filter="TRANSIT">
+            <span class="st-name">Transit</span>
+            <strong class="st-count" id="kpiTransitCount">0</strong>
+          </button>
+          <button type="button" class="station-tab" data-stage-filter="DELIVERED">
+            <span class="st-name">Done</span>
+            <strong class="st-count" id="kpiDeliveredCount">0</strong>
+          </button>
+          <button type="button" class="station-tab" data-stage-filter="ISSUES" id="kpiIssuesCard">
+            <span class="st-name">Holds</span>
+            <strong class="st-count" id="kpiIssuesCount">0</strong>
+          </button>
+          <button type="button" class="station-tab" data-stage-filter="LEADS" id="leadsFilterTab" hidden>
+            <span class="st-name">💬 Leads</span>
+            <strong class="st-count" id="tabCountLeads">0</strong>
+          </button>
+        </nav>
+
+        <!-- ORDERS & LEADS CONTAINER (Desktop Table / Mobile Cards via @container) -->
         <div tabindex="0" role="region" aria-labelledby="queueTableCaption" class="table-wrapper" id="adminTableContainer">
           <table class="erp-table" id="ordersTable">
-            <caption id="queueTableCaption" class="sr-only">Darpan Color Lab active order workflow queue</caption>
+            <caption id="queueTableCaption" class="sr-only">Active orders</caption>
             <thead>
               <tr>
-                <th scope="col">Order &amp; SLA</th>
-                <th scope="col">Customer &amp; PIN</th>
-                <th scope="col">Frame Recipe &amp; Files</th>
-                <th scope="col">Checklist</th>
-                <th scope="col">Stage</th>
-                <th scope="col">Box, Courier &amp; Docs</th>
-                <th scope="col">Next Dependency</th>
+                <th scope="col">Order</th>
+                <th scope="col">Customer</th>
+                <th scope="col">Frame &amp; Files</th>
+                <th scope="col">Gates</th>
+                <th scope="col">Stage &amp; AWB</th>
+                <th scope="col">Action</th>
               </tr>
             </thead>
             <tbody id="ordersTableBody"></tbody>
           </table>
 
-          <!-- ABANDONED CHECKOUT LEADS TABLE (Admin Recovery View) -->
-          <table class="erp-table" id="leadsTable" hidden>
-            <caption class="sr-only">Abandoned checkout leads for WhatsApp recovery</caption>
+          <table class="erp-table leads-table" id="leadsTable" hidden>
+            <caption class="sr-only">Abandoned checkout leads</caption>
             <thead>
               <tr>
-                <th scope="col">Draft Ref</th>
-                <th scope="col">Customer &amp; Mobile</th>
-                <th scope="col">Destination PIN</th>
-                <th scope="col">Customized Frame</th>
-                <th scope="col">Value</th>
-                <th scope="col">Status</th>
-                <th scope="col">Recovery Action</th>
+                <th scope="col">Ref</th>
+                <th scope="col">Customer</th>
+                <th scope="col">PIN</th>
+                <th scope="col">Frame</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Action</th>
               </tr>
             </thead>
             <tbody id="leadsTableBody"></tbody>
           </table>
 
           <div id="emptyQueueState" class="empty-state" hidden>
-            <strong id="emptyQueueTitle">No items in this view</strong>
-            <span id="emptyQueueHint">Switch station tabs above or log a new order.</span>
+            <strong id="emptyQueueTitle">Queue clear</strong>
+            <span id="emptyQueueHint">No items in this view.</span>
           </div>
         </div>
       </div>
     </main>
   </div>
 
-  <!-- SLIDE-OVER ORDER ERP WORKSTATION DRAWER -->
+  <!-- ORDER WORKSTATION DRAWER (Right Drawer on Desktop, Full-Height Thumb Sheet on Mobile) -->
   <dialog id="orderDrawer" class="drawer-dialog" closedby="any" aria-labelledby="drawerOrderIdTitle">
     <div class="drawer-shell" id="drawerShellContent">
       <header class="drawer-header">
         <div class="drawer-title-group">
           <div class="drawer-id-row">
             <h1 id="drawerOrderIdTitle" class="mono-id">DRP-00000</h1>
-            <button type="button" class="icon-chip" id="drawerCopyIdBtn" aria-label="Copy Order ID">Copy ID</button>
-            <span id="drawerStageBadge" class="stage-badge">Lab Queue</span>
-            <span id="drawerSlaBadge" class="sla-chip">On Track</span>
+            <button type="button" class="icon-chip" id="drawerCopyIdBtn" aria-label="Copy Order ID">Copy</button>
+            <span id="drawerStageBadge" class="stage-badge">Lab</span>
+            <span id="drawerSlaBadge" class="sla-chip">0h</span>
           </div>
           <div class="drawer-meta-line" id="drawerMetaLine">Prepaid</div>
         </div>
         <div class="drawer-head-actions">
-          <button type="button" class="btn btn-outline btn-sm" id="drawerPrintSlipBtn">🖨 4"×6" Slip</button>
-          <button type="button" class="btn btn-outline btn-sm" id="drawerPrintGstBtn">🧾 GST</button>
+          <button type="button" class="btn btn-outline btn-xs" id="drawerPrintSlipBtn" aria-label="Print 4 by 6 slip">🖨 4×6</button>
+          <button type="button" class="btn btn-outline btn-xs" id="drawerPrintGstBtn" aria-label="Print GST invoice">🧾 GST</button>
           <form method="dialog">
-            <button type="submit" value="close" class="close-btn" aria-label="Close order workstation">✕</button>
+            <button type="submit" value="close" class="close-btn" aria-label="Close">✕</button>
           </form>
         </div>
       </header>
 
-      <!-- 5-NODE VISUAL MILESTONE STEPPER -->
-      <ol class="pipeline-stepper" id="drawerStepper" aria-label="Order fulfillment milestones"></ol>
-
-      <!-- NEXT DEPENDENCY ACTION CALLOUT -->
-      <section class="next-action-bar" id="drawerNextBar" aria-label="Immediate next dependency">
-        <div class="next-action-copy">
-          <span class="next-eyebrow" id="drawerNextOwner">Tinku · Lab</span>
-          <strong id="drawerNextLabel">Verify Photo &amp; 300-DPI</strong>
-        </div>
-        <div class="next-action-btns">
-          <a href="#" target="_blank" rel="noopener" class="btn btn-wa btn-sm" id="drawerContextWaBtn" hidden>💬 WhatsApp</a>
-          <button type="button" class="btn btn-dark btn-sm" id="drawerPrimaryAdvanceBtn">Complete Step →</button>
-        </div>
-      </section>
-
       <div class="drawer-body">
-        <!-- CUSTOMER, ADD-ONS & EXACT FRAME RECIPE -->
+        <div id="drawerAddonBanner" class="addon-alert-bar" hidden></div>
+
+        <!-- 1. CUSTOMER + FRAME SPEC + CROPPED PRINT FILES -->
         <section class="drawer-card" aria-labelledby="secSpecHeading">
           <div class="card-head-inline">
-            <h2 id="secSpecHeading">1. Production Recipe, Add-Ons &amp; Print Files</h2>
-            <button type="button" class="icon-chip" id="drawerCopyAddressBtn">Copy Ship-To</button>
+            <h2 id="secSpecHeading">Order &amp; Files</h2>
+            <button type="button" class="icon-chip" id="drawerCopyAddressBtn">Copy Address</button>
           </div>
-          <div id="drawerAddonBanner" class="addon-alert-bar" hidden></div>
           <div class="spec-two-col">
             <div id="drawerCustomerBox" class="customer-summary"></div>
             <div id="drawerItemsBox" class="items-summary"></div>
           </div>
         </section>
 
-        <!-- GATE 1: LAB & FRAMING CHECKLIST (TINKU) + PRE-PACK QC PROOF UPLOAD -->
+        <!-- 2. TINKU · LAB (2 GATES + CAMERA QC PHOTO) -->
         <section class="drawer-card" aria-labelledby="secLabHeading">
           <div class="card-head-inline">
-            <h2 id="secLabHeading">2. Lab &amp; Framing Gate (Tinku)</h2>
-            <span class="gate-counter" id="drawerLabCounter">0 / 4</span>
+            <h2 id="secLabHeading">1. Tinku · Lab</h2>
+            <span class="gate-counter" id="drawerLabCounter">0 / 2</span>
           </div>
 
           <ul class="checklist-stack" id="drawerLabChecklist"></ul>
 
-          <!-- PRE-PACK FINISHED FRAME QC PHOTO PROOF (MOU Dispute Shield) -->
-          <div class="qc-proof-bar">
-            <div class="qc-proof-left" id="drawerProofStatusBox">
-              <strong>Pre-Pack QC Frame Photo</strong>
-              <span class="field-hint">Snap finished frame before handover to Golden</span>
-            </div>
+          <div class="qc-proof-bar" id="drawerProofBar">
+            <span class="qc-proof-status" id="drawerProofStatusBox">QC Frame Photo</span>
             <div class="qc-proof-actions">
-              <a href="#" target="_blank" rel="noopener" class="btn btn-outline btn-xs" id="drawerViewProofLink" hidden>View Proof ↗</a>
-              <label for="drawerProofFileInput" class="btn btn-outline btn-xs" id="drawerProofUploadLabel">📷 Attach Proof</label>
+              <a href="#" target="_blank" rel="noopener" class="btn btn-outline btn-xs" id="drawerViewProofLink" hidden>View ↗</a>
+              <label for="drawerProofFileInput" class="btn btn-outline btn-xs" id="drawerProofUploadLabel">📷 Snap QC</label>
               <input type="file" id="drawerProofFileInput" accept="image/jpeg,image/png,image/webp" capture="environment" class="sr-only">
             </div>
           </div>
         </section>
 
-        <!-- GATE 2: 6-LAYER PACK & COURIER DISPATCH (GOLDEN) -->
+        <!-- 3. GOLDEN · PACK & SHIP (2 GATES + COURIER / AWB) -->
         <section class="drawer-card" id="drawerDispatchSection" aria-labelledby="secDispatchHeading">
           <div class="card-head-inline">
-            <h2 id="secDispatchHeading">3. Armored Pack &amp; Delivery Gate (Golden)</h2>
-            <span class="gate-counter" id="drawerPackCounter">0 / 4</span>
+            <h2 id="secDispatchHeading">2. Golden · Pack &amp; Ship</h2>
+            <span class="gate-counter" id="drawerPackCounter">0 / 2</span>
           </div>
 
           <div class="lock-notice" id="drawerPackLockNotice" hidden>
-            🔒 Locked: Tinku must complete all 4 Lab &amp; Framing steps first.
+            🔒 Locked until Tinku completes 2/2
           </div>
 
-          <!-- COURIER, WEIGHT & AWB BINDING FORM -->
+          <ul class="checklist-stack" id="drawerPackChecklistTop"></ul>
+
           <form id="drawerLogisticsForm" class="logistics-grid" novalidate>
             <div class="form-field">
-              <label for="drawerCourierSelect">Courier Partner</label>
+              <label for="drawerCourierSelect">Courier</label>
               <select id="drawerCourierSelect" name="courierPartner">
-                <option value="Delhivery">Delhivery Surface</option>
-                <option value="Blue Dart">Blue Dart Express</option>
+                <option value="Delhivery">Delhivery</option>
+                <option value="Blue Dart">Blue Dart</option>
                 <option value="Xpressbees">Xpressbees</option>
-                <option value="Shiprocket">Shiprocket Aggregator</option>
-                <option value="India Post">India Post Speed Post</option>
-                <option value="Local Hand Delivery">Gopalganj Local Delivery</option>
+                <option value="Shiprocket">Shiprocket</option>
+                <option value="India Post">Speed Post</option>
+                <option value="Local Hand Delivery">Local Delivery</option>
               </select>
             </div>
 
             <div class="form-field">
-              <label for="drawerWeightInput">Scale Weight (kg)</label>
+              <label for="drawerWeightInput">Kg <span class="field-hint" id="drawerSlabHint"></span></label>
               <input
                 type="text"
                 id="drawerWeightInput"
                 name="actualWeightKg"
                 inputmode="decimal"
-                placeholder="e.g. 1.76"
+                placeholder="1.8"
                 autocorrect="off"
                 spellcheck="false"
               >
-              <span class="field-hint" id="drawerSlabHint">Slab: 2.0 kg</span>
             </div>
 
             <div class="form-field form-field-wide">
-              <label for="drawerAwbInput">AWB / Tracking Number <span aria-hidden="true">*</span></label>
+              <label for="drawerAwbInput">AWB Number</label>
               <div class="awb-input-row">
                 <input
                   type="text"
                   id="drawerAwbInput"
                   name="awbNumber"
-                  placeholder="Scan or type AWB to unlock dispatch"
+                  placeholder="Enter AWB"
                   autocorrect="off"
                   autocapitalize="characters"
                   spellcheck="false"
                 >
-                <button type="submit" class="btn btn-outline btn-sm" id="saveLogisticsBtn">Save AWB</button>
-                <a href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" id="drawerTrackLink" hidden>Track ↗</a>
+                <button type="submit" class="btn btn-outline btn-sm" id="saveLogisticsBtn">Save</button>
+                <a href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm" id="drawerTrackLink" hidden>Track ↗</a>
               </div>
-              <p id="drawerAwbError" class="field-error" hidden>Enter valid AWB number before binding courier.</p>
+              <p id="drawerAwbError" class="field-error" hidden>Enter AWB first.</p>
             </div>
           </form>
 
-          <ul class="checklist-stack" id="drawerPackChecklist"></ul>
+          <ul class="checklist-stack" id="drawerPackChecklistBottom"></ul>
         </section>
 
-        <!-- GATE 3: DELIVERY CLOSURE, ISSUES & AUDIT LOG -->
-        <section class="drawer-card" aria-labelledby="secClosureHeading">
-          <div class="card-head-inline">
-            <h2 id="secClosureHeading">4. Delivery Closure &amp; Exceptions</h2>
-            <span id="drawerDeliveryTimestamp" class="gate-counter">Pending</span>
-          </div>
-
-          <div class="closure-actions" id="drawerClosureActions"></div>
-
+        <!-- 4. COMPACT SECONDARY DISCLOSURES (Hold/Reprint, Notes/Purge, Log) -->
+        <section class="drawer-card compact-disclosures" aria-label="Exceptions and history">
           <details class="erp-details" id="drawerIssueDetails">
-            <summary>Flag Breakage, Defect or Hold (24-Hr Replacement)</summary>
+            <summary>⚠ Hold / 24h Reprint</summary>
             <div class="details-body">
               <form id="drawerIssueForm" class="issue-form" novalidate>
                 <div class="form-field">
-                  <label for="issueTypeSelect">Responsibility Bucket (Partner MOU)</label>
+                  <label for="issueTypeSelect">Bucket</label>
                   <select id="issueTypeSelect" name="issueType">
-                    <option value="TRANSIT_BREAKAGE_P3">Transit Breakage · Golden Delivery Bucket</option>
-                    <option value="LAB_DEFECT_P2">Print / Frame Defect · Tinku Lab Bucket</option>
-                    <option value="COURIER_NDR_DELAY">Courier NDR / Address Delay</option>
-                    <option value="PHOTO_HOLD">Low-DPI / Waiting on Customer Photo</option>
+                    <option value="TRANSIT_BREAKAGE_P3">Transit Breakage (Golden)</option>
+                    <option value="LAB_DEFECT_P2">Lab Defect (Tinku)</option>
+                    <option value="COURIER_NDR_DELAY">Courier NDR / Delay</option>
+                    <option value="PHOTO_HOLD">Waiting on Photo</option>
                   </select>
                 </div>
                 <div class="form-field">
-                  <label for="issueNotesInput">Short Issue Note</label>
-                  <input type="text" id="issueNotesInput" name="issueNotes" placeholder="e.g. Corner cracked in transit, unboxed video verified">
+                  <label for="issueNotesInput">Note</label>
+                  <input type="text" id="issueNotesInput" name="issueNotes" placeholder="Short reason">
                 </div>
                 <div class="issue-btn-row">
-                  <button type="submit" class="btn btn-danger btn-sm">Put on Hold / Flag Issue</button>
-                  <button type="button" class="btn btn-outline btn-sm" id="triggerReprintBtn" hidden>↻ Reset Lab for 24h Replacement</button>
-                  <button type="button" class="btn btn-ghost btn-sm" id="resumeIssueBtn" hidden>Resume Pipeline</button>
+                  <button type="submit" class="btn btn-danger btn-sm">Hold Order</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="triggerReprintBtn" hidden>↻ 24h Reprint</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="resumeIssueBtn" hidden>Resume</button>
                 </div>
               </form>
             </div>
           </details>
 
           <details class="erp-details">
-            <summary>Shopfloor Notes &amp; Darkroom Photo Purge</summary>
+            <summary>📝 Note &amp; Photo Purge</summary>
             <div class="details-body">
               <form id="drawerNotesForm" class="issue-form">
                 <div class="form-field">
-                  <label for="internalNotesInput">Internal Shopfloor Note</label>
-                  <textarea id="internalNotesInput" name="internalNotes" rows="2" placeholder="Special crop request, gift note, or Gorakhpur lab ETA"></textarea>
+                  <label for="internalNotesInput" class="sr-only">Shopfloor Note</label>
+                  <textarea id="internalNotesInput" name="internalNotes" rows="2" placeholder="Crop note, gift msg, or Gorakhpur ETA"></textarea>
                 </div>
                 <div class="issue-btn-row">
                   <button type="submit" class="btn btn-outline btn-sm">Save Note</button>
-                  <button type="button" class="btn btn-ghost btn-sm" id="purgePhotosBtn" hidden>🔒 Purge Cloud Photos (14d Rule)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="purgePhotosBtn" hidden>🔒 Purge Photos (14d)</button>
                 </div>
               </form>
             </div>
           </details>
 
           <details class="erp-details">
-            <summary>Timestamped Audit Log (<span id="drawerLogCount">0</span>)</summary>
+            <summary>🕒 History (<span id="drawerLogCount">0</span>)</summary>
             <div class="details-body">
               <ul class="audit-log-list" id="drawerAuditList"></ul>
             </div>
           </details>
         </section>
       </div>
+
+      <!-- STICKY THUMB-ZONE ACTION DOCK (Safe-area padded on iOS/Android) -->
+      <footer class="next-action-bar" id="drawerNextBar" aria-label="Next action">
+        <div class="next-action-copy">
+          <span class="next-eyebrow" id="drawerNextOwner">Tinku · Lab</span>
+          <strong id="drawerNextLabel">Printed &amp; Framed</strong>
+        </div>
+        <div class="next-action-btns">
+          <a href="#" target="_blank" rel="noopener" class="btn btn-wa btn-sm" id="drawerContextWaBtn" hidden>💬 WhatsApp</a>
+          <button type="button" class="btn btn-dark btn-sm" id="drawerPrimaryAdvanceBtn">✓ Done →</button>
+        </div>
+      </footer>
     </div>
   </dialog>
 
-  <!-- + ADD MANUAL / WHATSAPP ORDER MODAL -->
+  <!-- + ORDER MODAL -->
   <dialog id="newOrderDialog" class="modal-dialog" closedby="any" aria-labelledby="newOrderModalTitle">
     <div class="modal-shell">
       <header class="drawer-header">
-        <h1 id="newOrderModalTitle">Log Direct / WhatsApp Order</h1>
+        <h1 id="newOrderModalTitle">Add Direct Order</h1>
         <form method="dialog">
           <button type="submit" value="close" class="close-btn" aria-label="Close">✕</button>
         </form>
@@ -423,18 +391,18 @@
       <form id="newOrderForm" class="modal-body" novalidate>
         <div class="grid-2">
           <div class="form-field">
-            <label for="moName">Customer Name *</label>
+            <label for="moName">Name *</label>
             <input type="text" id="moName" name="name" autocomplete="name" required minlength="2">
           </div>
           <div class="form-field">
-            <label for="moPhone">WhatsApp Mobile *</label>
-            <input type="tel" id="moPhone" name="phone" inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile" required>
+            <label for="moPhone">Mobile *</label>
+            <input type="tel" id="moPhone" name="phone" inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit" required>
           </div>
         </div>
 
         <div class="grid-3">
           <div class="form-field">
-            <label for="moPin">PIN Code *</label>
+            <label for="moPin">PIN *</label>
             <input type="text" id="moPin" name="pincode" inputmode="numeric" pattern="[1-8][0-9]{5}" maxlength="6" required>
           </div>
           <div class="form-field">
@@ -448,74 +416,71 @@
         </div>
 
         <div class="form-field">
-          <label for="moAddress">Full Delivery Address *</label>
+          <label for="moAddress">Address *</label>
           <textarea id="moAddress" name="address" rows="2" required minlength="6"></textarea>
         </div>
 
         <div class="grid-3">
           <div class="form-field">
-            <label for="moPack">Frame Pack *</label>
+            <label for="moPack">Pack *</label>
             <select id="moPack" name="pack">
-              <option value="Set of 3 Frames (8&quot;×12&quot;)" data-slots="3" data-size="8x12" data-box="36×26×9.5 cm" data-kg="1.78" data-price="2299">Set of 3 (8"×12")</option>
-              <option value="Set of 6 Gallery Wall (8&quot;×12&quot;)" data-slots="6" data-size="8x12" data-box="38×28×16 cm" data-kg="3.40" data-price="2999">Set of 6 (8"×12")</option>
-              <option value="Restored Heirloom Frame (10&quot;×15&quot;)" data-slots="1" data-size="10x15" data-box="42×32×7 cm" data-kg="1.50" data-price="2299">Heirloom Restore (10"×15")</option>
-              <option value="Single Frame (8&quot;×12&quot;)" data-slots="1" data-size="8x12" data-box="36×26×6 cm" data-kg="0.95" data-price="1799">Single (8"×12")</option>
-              <option value="Statement Frame (12&quot;×18&quot;)" data-slots="1" data-size="12x18" data-box="52×38×8 cm" data-kg="2.40" data-price="2499">Large 12"×18" (Gorakhpur)</option>
+              <option value="Set of 3 Frames (8&quot;×12&quot;)" data-slots="3" data-size="8x12" data-box="36×26×9.5 cm" data-kg="1.78" data-price="2299">Set of 3 (8×12)</option>
+              <option value="Set of 6 Gallery Wall (8&quot;×12&quot;)" data-slots="6" data-size="8x12" data-box="38×28×16 cm" data-kg="3.40" data-price="2999">Set of 6 (8×12)</option>
+              <option value="Restored Heirloom Frame (10&quot;×15&quot;)" data-slots="1" data-size="10x15" data-box="42×32×7 cm" data-kg="1.50" data-price="2299">Heirloom (10×15)</option>
+              <option value="Single Frame (8&quot;×12&quot;)" data-slots="1" data-size="8x12" data-box="36×26×6 cm" data-kg="0.95" data-price="1799">Single (8×12)</option>
+              <option value="Statement Frame (12&quot;×18&quot;)" data-slots="1" data-size="12x18" data-box="52×38×8 cm" data-kg="2.40" data-price="2499">12×18 (Gorakhpur)</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="moMoulding">Moulding</label>
+            <label for="moMoulding">Frame</label>
             <select id="moMoulding" name="moulding">
-              <option value="Classic Walnut">Classic Walnut</option>
-              <option value="Matte Black">Matte Black</option>
-              <option value="Warm Teak">Warm Teak</option>
-              <option value="Antique Gold">Antique Gold</option>
-              <option value="Gallery White">Gallery White</option>
+              <option value="Classic Walnut">Walnut</option>
+              <option value="Matte Black">Black</option>
+              <option value="Warm Teak">Teak</option>
+              <option value="Antique Gold">Gold</option>
+              <option value="Gallery White">White</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="moAmount">Amount Paid (₹) *</label>
+            <label for="moAmount">Paid (₹) *</label>
             <input type="text" id="moAmount" name="amount" inputmode="numeric" value="2299" required>
           </div>
         </div>
 
         <div class="grid-2">
           <div class="form-field">
-            <label for="moPayId">UPI / Razorpay Ref *</label>
+            <label for="moPayId">Pay Ref *</label>
             <input type="text" id="moPayId" name="paymentId" value="UPI_WA_PAID" autocorrect="off" spellcheck="false" required>
           </div>
           <div class="form-field">
-            <label for="moChannel">Channel</label>
+            <label for="moChannel">Source</label>
             <select id="moChannel" name="channel">
               <option value="DIRECT">WhatsApp / Direct</option>
-              <option value="CREATOR">Creator Code</option>
-              <option value="PAID">Meta Paid Ad</option>
-              <option value="QR_REPEAT">Back-of-Frame QR</option>
+              <option value="CREATOR">Creator</option>
+              <option value="PAID">Meta Ad</option>
+              <option value="QR_REPEAT">Frame QR</option>
             </select>
           </div>
         </div>
 
         <div class="inline-checks">
-          <label><input type="checkbox" id="moGiftWrap"> 🎁 Gift Wrap (+₹99 included)</label>
-          <label><input type="checkbox" id="moExtraStrips"> 🧲 +8 Extra 3M Strips</label>
-          <label><input type="checkbox" id="moFreeRepair"> ✨ Photo Repair</label>
+          <label><input type="checkbox" id="moGiftWrap"> 🎁 Gift Wrap</label>
+          <label><input type="checkbox" id="moExtraStrips"> 🧲 +8 3M</label>
+          <label><input type="checkbox" id="moFreeRepair"> ✨ Repair</label>
         </div>
 
-        <p id="moFormError" class="field-error" hidden>Fill all required fields.</p>
+        <p id="moFormError" class="field-error" hidden>Fill required fields.</p>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="cancelNewOrderBtn">Cancel</button>
-          <button type="submit" class="btn btn-dark" id="submitNewOrderBtn">Create DRP Order →</button>
+          <button type="submit" class="btn btn-dark" id="submitNewOrderBtn">Create →</button>
         </div>
       </form>
     </div>
   </dialog>
 
-  <!-- LIVE TOAST STATUS REGION -->
   <div id="erpToastRegion" class="toast-stack" role="status" aria-live="polite"></div>
-
-  <!-- PRINT TARGET (4x6 Thermal Slips OR A4 GST Tax Invoice) -->
-  <section id="printSlipSheet" class="print-slip" aria-label="Printable Dispatch Slip or GST Invoice"></section>
+  <section id="printSlipSheet" class="print-slip" aria-label="Printable Slip or GST Invoice"></section>
 
   <script src="/admin.js" defer></script>
 </body>
